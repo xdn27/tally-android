@@ -62,6 +62,7 @@ const settings = p =>
   ok(!(await page.isVisible("#book-qr")), "the QR is hidden until asked for");
   ok(!(await page.evaluate(() => "qrcode" in window)), "the QR library isn't loaded until then");
   await page.click('[data-act="book-show"]');
+  ok(await page.isVisible("text=Add a phone"), "Add a phone opens the QR card");
   await page.waitForSelector("#book-qr svg");
   const code = (await page.textContent("#book-code-text")).trim();
   ok(/^tally1:BOOK1:[A-Za-z0-9_-]{43}:Ayah$/.test(code), "Show code: the code is under the QR");
@@ -121,12 +122,12 @@ const settings = p =>
   await page.goto(appUrl);
   await page.waitForTimeout(300);
   await settings(page);
-  await page.fill("#book-name", "Ibu");
-  await page.click('[data-act="book-scan"]');
+  await page.click('[data-act="book-join-ask"]');
   await page.waitForSelector("#book-video");
+  await page.fill("#book-name", "Ibu");
   ok(
-    await page.isVisible("text=Point at the QR on the other phone"),
-    "Scan: the camera's picture, with what to point at"
+    await page.isVisible("text=Point the camera at the QR on the other phone."),
+    "Join: the camera's picture, with what to point at"
   );
   await page.waitForFunction(() => /** @type {any} */ (window).PICKED > 0, null, { timeout: 15000 }).catch(() => {});
   const r = await page.evaluate(() => ({
@@ -137,7 +138,10 @@ const settings = p =>
     join: BOOK_FOLDER_FOR && BOOK_FOLDER_FOR.join,
     name: BOOK_FOLDER_FOR && BOOK_FOLDER_FOR.name,
   }));
-  ok(r.picked === 1 && r.snack.includes("Found “Ayah”"), "Scan: the QR is read, and the folder picker opens to join");
+  ok(
+    r.picked === 1 && r.snack.includes("Code read (Ayah)"),
+    "Scan: the QR is read, and the folder picker opens to join"
+  );
   ok(
     r.join && r.join.book === "BOOK1" && r.join.key.length === 43 && r.name === "Ibu",
     "…with Ayah's notebook, its key and Ibu's name"
@@ -148,12 +152,15 @@ const settings = p =>
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("NotAllowedError"));
   });
-  await page.click('[data-act="book-scan"]');
+  await page.click('[data-act="book-join-ask"]');
   await page.waitForTimeout(800);
   ok(
-    (await page.textContent("#snack")).includes("Type the code instead") && !(await page.isVisible("#book-video")),
-    "a camera that doesn't open: Type the code instead"
+    (await page.isVisible("text=The camera didn’t open.")) &&
+      (await page.isVisible("#book-code")) &&
+      !(await page.isVisible("#book-video")),
+    "a camera that doesn't open: says so, and asks for the code instead"
   );
+  await page.click('[data-act="book-scan-close"]');
 
   // ---- Cancel stops the camera
   await page.evaluate(() => {
@@ -170,7 +177,7 @@ const settings = p =>
       return /** @type {any} */ (c).captureStream(5);
     };
   });
-  await page.click('[data-act="book-scan"]');
+  await page.click('[data-act="book-join-ask"]');
   await page.waitForTimeout(800);
   const live = await page.evaluate(() => !!BOOK_STREAM);
   await page.click('[data-act="book-scan-close"]');

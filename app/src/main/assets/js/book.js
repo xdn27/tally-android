@@ -1,9 +1,8 @@
 /*
- * book.js — A shared notebook on screen (docs/specs/sync.md). For now only step 3 of its plan: a test panel in
- * Settings of test builds ("Tally Dev"), to try the merge (sync.js) on real phones by passing files by hand: Share this
- * notebook, Join from a file, Save my file (sent on with any app), Merge a file, Leave. Its texts are English only and
- * not in the catalogues: the panel goes when the real screens of §7 come (the folder, the QR, encryption), and every
- * text there is translated. Applying a merge (bookApply) is the real one.
+ * book.js — A shared notebook on screen (docs/specs/sync.md §7): Settings → Shared notebook, to share this notebook in
+ * a folder a sync app keeps on every phone, add a phone with a QR, join one by scanning it (or typing its code), see
+ * the phones, sync now, pick the folder again and leave. The files themselves are bookfile.js's, the merge sync.js's.
+ * Test builds ("Tally Dev") also get a panel to pass a phone's file by hand, without a folder (English only, for tests).
  */
 "use strict";
 
@@ -15,134 +14,237 @@ function devBuild() {
     return false;
   }
 }
+/* the shell can keep a shared folder (an older shell, or a browser, cannot: the section isn't shown) */
+const canBook = () => !!(window.Android && Android.pickBookFolder && Android.bookWrite);
 /* what the picked file is for: "join" or "merge" (onRestorePicked hands it to bookPicked), null for a restore */
 let BOOK_PICK = null;
 
+/* a phone's name, as the notebook knows it */
+const bookWho = (y, d) => (y.members[d] && y.members[d].name) || T("book.phone");
 /* Puts a merge's result in place (bookMerge): an Undo still on screen goes first, since its copy of the lists is from
    before and would take the other phones' entries out again (spec §5.6); then saves and says what came. */
 function bookApply(r) {
   dropUndo();
   S = r.s;
   commit();
-  const names = S.sync.members,
-    got = Object.keys(r.got).map(d => r.got[d] + " from " + ((names[d] && names[d].name) || d));
+  const devs = Object.keys(r.got),
+    count = devs.reduce((n, d) => n + r.got[d], 0),
+    list = l => {
+      try {
+        return new Intl.ListFormat(LOC.ui, { type: "conjunction" }).format(l);
+      } catch (e) {
+        return l.join(", ");
+      }
+    };
   snack(
     r.kept.length
-      ? "Kept " + r.kept.map(k => k.name).join(", ") + ": another phone still uses it"
-      : got.length
-        ? "New entries: " + got.join(", ")
-        : r.changed
-          ? "Merged"
-          : "Nothing new"
+      ? T("book.kept", { name: list(r.kept.map(k => k.name)) })
+      : count
+        ? T("book.got", { count, who: list(devs.map(d => bookWho(S.sync, d))) })
+        : T(r.changed ? "book.synced" : "book.upToDate")
   );
 }
-/* the code is shown only after a tap (anyone who sees it can open the notebook) */
+/* the QR is shown only after a tap (anyone who sees it can open the notebook) */
 let BOOK_SHOW = false;
-/* Settings → Shared notebook (test) */
-function bookTestHtml() {
+/* when a phone last changed something: "Today 09:05", "22 Sep 18:40" */
+function bookWhen(seen) {
+  const ms = +String(seen || "").slice(0, 13);
+  if (!ms) return "";
+  const d = new Date(ms);
+  return shortDay(iso(d)) + " " + timeLabel(pad(d.getHours()) + ":" + pad(d.getMinutes()));
+}
+/* Settings → Shared notebook (its heading is screens.js's) */
+function bookHtml() {
   const y = S.sync,
-    btn = (act, t) => '<button class="btn tonal" data-act="' + act + '">' + t + '</button><div class="gap"></div>',
-    head =
-      '<div class="gap"></div><div class="card"><h3>Shared notebook (test)</h3>' +
-      '<p class="muted small" style="margin:0">Test builds only.</p><div class="gap"></div>';
+    btn = (act, t, cls) =>
+      '<button class="btn ' + (cls || "tonal") + '" data-act="' + act + '">' + t + '</button><div class="gap"></div>';
   if (!y)
     return (
-      head +
-      '<label class="small muted" for="book-name">This phone’s name</label>' +
-      '<input id="book-name" class="field" maxlength="40" value="Phone"><div class="gap"></div>' +
-      btn("book-make", "Make a shared notebook in a folder") +
-      btn("book-scan", "Join: scan the QR") +
-      '<label class="small muted" for="book-code">… or type the code from the other phone</label>' +
-      '<input id="book-code" class="field" autocomplete="off" spellcheck="false"><div class="gap"></div>' +
-      btn("book-join-code", "Join with the code") +
-      '<p class="muted small" style="margin:0">By hand, without a folder:</p><div class="gap"></div>' +
-      btn("book-start", "Share this notebook") +
-      btn("book-join", "Join from a file") +
-      "</div>"
+      '<p class="muted small" style="margin:0 4px 12px">' +
+      TH("book.intro") +
+      "</p>" +
+      btn("book-share", TH("book.share")) +
+      btn("book-join-ask", TH("book.join"))
     );
-  const members = Object.keys(y.members)
-      .map(d => esc(y.members[d].name || d) + (d === y.dev ? " (this phone)" : ""))
-      .join(", "),
-    st = y.key && window.Android && Android.bookStatus ? JSON.parse(Android.bookStatus() || "{}") : null;
+  if (!y.key) return ""; // a notebook shared by hand: the test panel's
+  let st = null;
+  try {
+    st = JSON.parse(Android.bookStatus() || "null");
+  } catch (e) {}
+  const lost = (st && !st.usable) || !!BOOK_ERR,
+    phones = Object.keys(y.members)
+      .sort((p, q) => (p === y.dev ? -1 : q === y.dev ? 1 : bookWho(y, p).localeCompare(bookWho(y, q))))
+      .map(
+        d =>
+          '<div class="book-phone"><b>' +
+          esc(bookWho(y, d)) +
+          "</b>" +
+          (d === y.dev ? ' <span class="muted">· ' + TH("book.thisPhone") + "</span>" : "") +
+          '<div class="muted small">' +
+          esc(y.members[d].seen ? T("book.changed", { when: bookWhen(y.members[d].seen) }) : T("book.notYet")) +
+          "</div></div>"
+      )
+      .join("");
   return (
-    head +
-    '<p class="muted small" style="margin:0">Phones: ' +
-    members +
-    (st
-      ? "<br>Folder: " + (st.usable ? "ready" : "needs picking again") + (BOOK_ERR ? " (" + esc(BOOK_ERR) + ")" : "")
+    '<div class="card"><h3>' +
+    TH("book.phones") +
+    "</h3>" +
+    phones +
+    "</div>" +
+    '<div class="gap"></div>' +
+    (lost
+      ? '<p class="small" style="margin:0 4px 8px" id="book-lost">' +
+        TH("book.folderLost") +
+        "</p>" +
+        btn("book-again", TH("book.folderAgain"), "filled")
       : "") +
-    '</p><div class="gap"></div>' +
-    (y.key
-      ? (BOOK_SHOW
-          ? '<p class="small muted" style="margin:0">Anyone who sees this code can open your notebook.</p>' +
-            '<div class="gap"></div><div id="book-qr" style="max-width:280px;margin:0 auto"></div><div class="gap"></div>' +
-            '<p class="small" style="word-break:break-all;margin:0" id="book-code-text">' +
-            esc(bookCode(y, y.name)) +
-            '</p><div class="gap"></div>' +
-            btn("book-copy", "Copy code")
-          : btn("book-show", "Show code to add a phone")) +
-        btn("book-now", "Sync now") +
-        btn("book-again", "Pick the folder again")
-      : btn("book-send", "Save my file") + btn("book-merge", "Merge a file")) +
-    btn("book-leave", "Leave") +
+    (BOOK_SHOW
+      ? '<div class="card" id="book-add"><h3>' +
+        TH("book.add") +
+        '</h3><p class="muted small" style="margin:0">' +
+        TH("book.warn") +
+        '</p><div class="gap"></div><div id="book-qr" style="max-width:280px;margin:0 auto"></div>' +
+        '<p class="vh" id="book-code-text">' +
+        esc(bookCode(y, y.name)) +
+        '</p><div class="gap"></div><button class="btn tonal" data-act="book-copy">' +
+        TH("book.copy") +
+        '</button><div class="gap"></div><button class="btn tonal" data-act="book-hide">' +
+        TH("common.done") +
+        '</button></div><div class="gap"></div>'
+      : btn("book-show", TH("book.add"))) +
+    btn("book-now", TH("book.syncNow")) +
+    btn("book-leave", TH("book.leave"))
+  );
+}
+/* Settings → Shared notebook (test): passing a phone's file by hand, without a folder, in test builds only */
+function bookTestHtml() {
+  const y = S.sync,
+    btn = (act, t) => '<button class="btn tonal" data-act="' + act + '">' + t + '</button><div class="gap"></div>';
+  if (y && y.key) return "";
+  return (
+    '<div class="gap"></div><div class="card"><h3>Shared notebook by hand (test)</h3>' +
+    '<p class="muted small" style="margin:0">Test builds only: no folder, files passed with any app.</p>' +
+    '<div class="gap"></div>' +
+    (y
+      ? '<p class="muted small" style="margin:0">Phones: ' +
+        Object.keys(y.members)
+          .map(d => esc(bookWho(y, d)) + (d === y.dev ? " (this phone)" : ""))
+          .join(", ") +
+        '</p><div class="gap"></div>' +
+        btn("book-send", "Save my file") +
+        btn("book-merge", "Merge a file") +
+        btn("book-leave", "Leave")
+      : '<label class="field"><span>This phone’s name</span><input id="book-hand-name" maxlength="40" value="Phone">' +
+        '</label><div class="gap"></div>' +
+        btn("book-start", "Share this notebook") +
+        btn("book-join", "Join from a file")) +
     "</div>"
   );
 }
-/* the panel's buttons (events.js) */
+/* a dialog of the section's own (Share, Join), kept open by its buttons: askDialog closes before its OK runs */
+function bookDialog(title, body, acts) {
+  $("#pop").innerHTML =
+    '<div class="pop scrim" data-act="pop-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="' +
+    esc(title) +
+    '"><h3 class="dlg-t">' +
+    esc(title) +
+    "</h3>" +
+    body +
+    '<div class="dlg-act">' +
+    acts +
+    "</div></div></div>";
+}
+const bookBtn = (act, t) => '<button class="btn text" data-act="' + act + '">' + esc(t) + "</button>";
+/* this phone's name, asked when sharing and joining: the phone's own name (Settings → About phone), else "Phone" */
+function bookNameField() {
+  let name = "";
+  try {
+    name = (window.Android && Android.phoneName && Android.phoneName()) || "";
+  } catch (e) {}
+  return (
+    '<label class="field"><span>' +
+    TH("book.phoneName") +
+    '</span><input id="book-name" maxlength="40" autocomplete="off" value="' +
+    esc(String(name).slice(0, 40)) +
+    '"></label>'
+  );
+}
+/* Join: the camera's picture, or the code typed */
+function bookJoinShow(typed, why) {
+  const name = $("#book-name") ? /** @type {HTMLInputElement} */ ($("#book-name")).value : null;
+  bookScanStop();
+  bookDialog(
+    T("book.joinT"),
+    bookNameField() +
+      (typed
+        ? (why ? '<p class="dlg-x">' + esc(why) + "</p>" : "") +
+          '<label class="field"><span>' +
+          TH("book.code") +
+          '</span><input id="book-code" autocomplete="off" spellcheck="false" autocapitalize="off"></label>'
+        : '<p class="dlg-x">' +
+          TH("book.point") +
+          '</p><video id="book-video" style="width:100%;border-radius:8px;background:#000"></video>'),
+    bookBtn("book-scan-close", T("common.cancel")) +
+      (typed ? bookBtn("book-join-code", T("book.joinOk")) : bookBtn("book-type", T("book.typeInstead")))
+  );
+  if (name != null) /** @type {HTMLInputElement} */ ($("#book-name")).value = name;
+  if (typed) return;
+  bookScan(
+    /** @type {HTMLVideoElement} */ ($("#book-video")),
+    code => {
+      const who = bookTyped();
+      closePop();
+      snack(T("book.found", { name: code.name || T("book.phone") }));
+      BOOK_FOLDER_FOR = { join: code, name: who };
+      Android.pickBookFolder();
+    },
+    () => $("#book-video") && bookJoinShow(true, T("book.noCamera"))
+  );
+}
+/* the section's buttons (events.js) */
 function bookAct(act) {
-  if (act === "book-start") {
+  if (act === "book-share")
+    bookDialog(
+      T("book.shareT"),
+      '<p class="dlg-x">' + TH("book.shareBody") + "</p>" + bookNameField(),
+      bookBtn("pd-close", T("common.cancel")) + bookBtn("book-make", T("book.pickFolder"))
+    );
+  else if (act === "book-join-ask") bookJoinShow(false);
+  else if (act === "book-type") bookJoinShow(true);
+  else if (act === "book-start") {
     bookStart(S, { book: bookNewId(), dev: bookNewId(), name: bookTyped() });
     commit();
     snack("Shared. Save your file and send it to the other phone");
   } else if (act === "book-make") {
     BOOK_FOLDER_FOR = { make: bookTyped() };
+    closePop();
     Android.pickBookFolder();
   } else if (act === "book-join-code") {
     const el = /** @type {HTMLInputElement} */ ($("#book-code")),
       code = bookCodeRead(el && el.value);
-    if (!code) return snack("That isn’t a shared notebook’s code");
+    if (!code) return snack(T("book.badCode"));
     BOOK_FOLDER_FOR = { join: code, name: bookTyped() };
+    closePop();
     Android.pickBookFolder();
   } else if (act === "book-again") {
     BOOK_FOLDER_FOR = { again: true };
     Android.pickBookFolder();
-  } else if (act === "book-show") {
-    BOOK_SHOW = true;
+  } else if (act === "book-show" || act === "book-hide") {
+    BOOK_SHOW = act === "book-show";
     render();
     bookQrRedraw();
-  } else if (act === "book-scan") {
-    const name = bookTyped();
-    $("#pop").innerHTML =
-      '<div class="pop scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="Scan the QR">' +
-      "<h2>Scan the QR</h2>" +
-      '<p class="muted small">Point at the QR on the other phone: Settings → Shared notebook → Show code.</p>' +
-      '<video id="book-video" style="width:100%;border-radius:8px;background:#000"></video>' +
-      '<div class="dlg-act"><button class="btn text" data-act="book-scan-close">Cancel</button></div></div></div>';
-    bookScan(
-      /** @type {HTMLVideoElement} */ ($("#book-video")),
-      code => {
-        closePop();
-        snack("Found “" + (code.name || code.book) + "”. Now pick the shared folder");
-        BOOK_FOLDER_FOR = { join: code, name };
-        Android.pickBookFolder();
-      },
-      () => {
-        closePop();
-        snack("The camera didn’t open. Type the code instead");
-      }
-    );
   } else if (act === "book-scan-close") {
     bookScanStop();
     closePop();
   } else if (act === "book-copy") {
     try {
       navigator.clipboard.writeText(bookCode(S.sync, S.sync.name));
-      snack("Code copied");
+      snack(T("book.copied"));
     } catch (e) {}
   } else if (act === "book-now") {
     bookWriteNow();
     bookPoll();
-    snack("Syncing");
+    snack(T("book.syncing"));
   } else if (act === "book-join" || act === "book-merge") {
     BOOK_PICK = act === "book-join" ? "join" : "merge";
     pickRestoreFile();
@@ -155,15 +257,16 @@ function bookAct(act) {
       JSON.stringify(bookOut(S))
     );
   } else if (act === "book-leave")
-    askDialog("Leave the shared notebook?", "This phone keeps its copy as a notebook of its own.", "Leave", () => {
+    askDialog(T("book.leaveQ"), T("book.leaveBody"), T("book.leave"), () => {
       const keyed = !!S.sync.key;
       delete S.sync;
       BOOK_SHOW = false;
       BOOK_LAST = "";
+      BOOK_ERR = "";
       BOOK_SEEN.clear();
       if (keyed && window.Android && Android.bookForget) Android.bookForget();
       commit();
-      snack("Left the shared notebook");
+      snack(T("book.left"));
     });
 }
 /* a picked file for Join or Merge (BOOK_PICK): another phone's file, checked (bookIn) */
@@ -210,10 +313,10 @@ function bookCodeRead(t) {
 }
 /* what the folder picker is for: {make: name} or {join: code parts, name}; answered in onBookFolder */
 let BOOK_FOLDER_FOR = /** @type {any} */ (null);
-/* this phone's name as typed in the panel */
+/* this phone's name as typed */
 function bookTyped() {
-  const el = /** @type {HTMLInputElement} */ ($("#book-name"));
-  return ((el && el.value) || "").trim().slice(0, 40) || "Phone";
+  const el = /** @type {HTMLInputElement} */ ($("#pop #book-name") || $("#book-hand-name"));
+  return ((el && el.value) || "").trim().slice(0, 40) || T("book.phone");
 }
 /* window.tallyBookFolder(err): the folder for making or joining was picked ("") or not (null, or a problem's code) */
 function onBookFolder(err) {
@@ -224,7 +327,9 @@ function onBookFolder(err) {
   if (what.make != null) bookMakeIn(what.make);
   else if (what.join) bookJoinIn(what.join, what.name);
   else if (what.again) {
-    snack("Folder picked again");
+    BOOK_ERR = "";
+    snack(T("book.folderOk"));
+    render();
     bookWriteSoon();
     bookPoll();
   }
@@ -239,7 +344,7 @@ async function bookMakeIn(name) {
   } catch (e) {}
   bookWriteNow();
   render();
-  snack("Shared. Show the code on the other phone to add it");
+  snack(T("book.shared"));
 }
 /* Join: the folder must hold this code's notebook (tally-book.json opens with its key); then every phone's file there
    is read and opened, and the phone joins, once a backup of its own notebook is saved when it has one (§7.2) */
@@ -253,11 +358,10 @@ function bookJoinIn(code, name) {
     list(o) {
       if (!o || o.error || !Array.isArray(o.files)) return fail(nativeErr((o && o.error) || "folder_gone"));
       const names = o.files.map(f => f.name);
-      if (!names.includes(BOOK_FILE)) return fail("This folder holds no shared notebook");
+      if (!names.includes(BOOK_FILE)) return fail(T("book.noBook"));
       BOOK_CB.read = async r => {
         const book = r[BOOK_FILE];
-        if (!book || !(await bookBookOk(book.text || "", code.book, code.key)))
-          return fail("This folder holds another shared notebook");
+        if (!book || !(await bookBookOk(book.text || "", code.book, code.key))) return fail(T("book.otherBook"));
         const y = { book: code.book, key: code.key, dev: "" },
           states = [];
         for (const n of names)
@@ -275,14 +379,16 @@ function bookJoinAsk(code, name, states) {
   const join = () => {
       bookApply(bookJoin(S, { book: code.book, dev: bookNewId(), name, key: code.key }, states));
       bookWriteNow();
+      V.screen = "home";
       render();
+      snack(T("book.joined"));
     },
     empty = !S.accounts.length && !S.txns.length && !S.loans.length && !S.assets.length;
   if (empty) return join();
   askDialog(
-    "Join “" + (code.name || code.book) + "”?",
-    "This phone’s notebook will be replaced. A backup is saved first.",
-    "Save backup and join",
+    T("book.replaceQ"),
+    T("book.replaceBody", { name: code.name || T("book.phone") }),
+    T("book.replaceOk"),
     () => saveBackup(join)
   );
 }

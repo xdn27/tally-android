@@ -3,7 +3,8 @@
 Status: Draft (2026-12-19), for the maintainer's review. Built so far: the merge, the stamps and the fixes
 (`js/sync.js`, tests/e2e/68-sync.js); a test panel in Settings of test builds (`js/book.js`, 69); the folder in the shell
 (`BookFolder.java`, BookFolderTest), encryption and the folder's reading and writing (`js/bookfile.js`, 70); the QR, drawn
-and scanned in the page (`js/vendor/`, 71). Still to come: the screens of §7 in every language, in place of the panel. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+and scanned in the page (`js/vendor/`, 71); Settings → Shared notebook in every language (§7, `book.*` keys). Still
+to come (§7.3, §7.4): "Written on" and the Written by filter in History, and removing a phone by changing the key. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
 sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
 design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
 before work starts.
@@ -261,6 +262,12 @@ Settings gets a section **Shared notebook**, after Your data.
   folder.
 - If the folder can't be reached (permission gone, folder deleted), Settings says so with "Pick the folder again".
   The notebook keeps working on this phone in the meantime.
+
+(2026-12-19, built) The section shows only with a shell that keeps a shared folder (`canBook()`); passing files by
+hand stays a test-build panel. Share asks for this phone's name, suggesting the phone's own (Settings → About phone,
+else its model, `Android.phoneName`). Join opens the camera at once; with no camera, or none allowed, it says so and
+asks for the code in the same dialog. The phones are listed this one first, each with the time of its last change; a
+folder that can't be reached shows its message and Pick the folder again in place of nothing.
 
 ### 7.4 Leave, and remove a member
 

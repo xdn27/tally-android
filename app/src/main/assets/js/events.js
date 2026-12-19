@@ -903,7 +903,10 @@ document.addEventListener(
       case "book-join-code":
       case "book-again":
       case "book-show":
-      case "book-scan":
+      case "book-share":
+      case "book-join-ask":
+      case "book-type":
+      case "book-hide":
       case "book-scan-close":
       case "book-copy":
       case "book-now":

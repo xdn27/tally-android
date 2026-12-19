@@ -45,7 +45,8 @@ const ok = (c, m) => {
         pickBookFolder() {
           setTimeout(() => W.tallyBookFolder(""), 0);
         },
-        bookStatus: () => '{"folder":true,"usable":true}',
+        phoneName: () => "Pixel 8",
+        bookStatus: () => JSON.stringify({ folder: true, usable: W.USABLE !== false }),
         bookForget() {
           W.FORGOT++;
         },
@@ -102,6 +103,10 @@ const ok = (c, m) => {
   const A = await phone();
   await seed(A, [{ id: "c", name: "Cash", type: "cash", currency: "USD", opening: 100 }], [ex("a1", 10, "c")]);
   await settings(A);
+  ok(await A.isVisible("text=Shared notebook"), "Settings has a Shared notebook section");
+  await tap(A, '[data-act="book-share"]');
+  ok(await A.isVisible("text=Anyone with this notebook’s QR can read and change it."), "Share: says who can open it");
+  ok((await A.inputValue("#book-name")) === "Pixel 8", "…and suggests the phone's own name");
   await A.fill("#book-name", "Ayah");
   await tap(A, '[data-act="book-make"]');
   await A.waitForTimeout(300);
@@ -134,6 +139,9 @@ const ok = (c, m) => {
   const B = await phone();
   await seed(B, [{ id: "x", name: "Old wallet", type: "cash", currency: "USD", opening: 5 }], []);
   await settings(B);
+  await tap(B, '[data-act="book-join-ask"]');
+  await B.waitForSelector("#book-code"); // no camera here: the code is asked for at once
+  ok(await B.isVisible("text=The camera didn’t open."), "Join with no camera: says so and asks for the code");
   await B.fill("#book-name", "Ibu");
   await B.fill("#book-code", "tally1:nothing");
   await tap(B, '[data-act="book-join-code"]');
@@ -141,7 +149,10 @@ const ok = (c, m) => {
   await B.fill("#book-code", code.trim());
   await tap(B, '[data-act="book-join-code"]');
   await B.waitForTimeout(300);
-  ok(await B.isVisible("text=Join “Ayah”?"), "Join: asks first, as her phone has a notebook of its own");
+  ok(
+    await B.isVisible("text=Replace this phone’s notebook?"),
+    "Join: asks first, as her phone has a notebook of its own"
+  );
   await tap(B, '[data-act="ask-ok"]');
   ok(
     await B.evaluate(() => /^tally-backup-/.test(/** @type {any} */ (window).SAVED.slice(-1)[0].name)),
@@ -184,7 +195,7 @@ const ok = (c, m) => {
     cash: balances().c,
   }));
   ok(r.ids === "a1,b1" && r.cash === 65, "Ayah's phone gets Ibu's entry at its next look");
-  ok((await snackText(A)).includes("New entries: 1 from Ibu"), "…and says so");
+  ok((await snackText(A)).includes("1 new entry from Ibu"), "…and says so");
 
   // ---- not while a sheet is open
   await B.evaluate(
@@ -239,6 +250,34 @@ const ok = (c, m) => {
   ok(
     (await B.evaluate(() => bookText([S.txns, S.sync.members]))) === before,
     "a file sealed with another key is left alone"
+  );
+
+  // ---- Settings: the phones, and a folder that can't be reached
+  await settings(B);
+  const phones = await B.$$eval(".book-phone", els => els.map(e => e.textContent));
+  ok(
+    phones.length === 2 &&
+      /^Ibu · this phone/.test(phones[0]) &&
+      /^Ayah/.test(phones[1]) &&
+      /Last change: Today/.test(phones[1]),
+    "Settings lists the phones, this one first, each with its last change"
+  );
+  ok(!(await B.isVisible("#book-lost")), "a folder that's there says nothing");
+  await B.evaluate(() => {
+    /** @type {any} */ (window).USABLE = false;
+  });
+  await settings(B);
+  ok(
+    (await B.isVisible("text=Tally can’t reach the shared folder.")) && (await B.isVisible('[data-act="book-again"]')),
+    "a folder that's gone: says so, with Pick the folder again"
+  );
+  await B.evaluate(() => {
+    /** @type {any} */ (window).USABLE = true;
+  });
+  await tap(B, '[data-act="book-again"]');
+  ok(
+    (await snackText(B)).includes("Folder ready") && !(await B.isVisible("#book-lost")),
+    "…and picked again, it's ready"
   );
 
   // ---- leave

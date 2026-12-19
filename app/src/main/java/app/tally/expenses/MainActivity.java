@@ -1326,6 +1326,17 @@ public class MainActivity extends Activity {
          * A shared notebook's folder (docs/specs/sync.md §6, BookFolder): the picker, answered through
          * window.tallyBookFolder(null = cancelled, "" = picked, else a problem's code).
          */
+        /** The phone's own name (Settings → About phone), else its model: suggested for it in a shared notebook. */
+        @JavascriptInterface
+        public String phoneName() {
+            String n = null;
+            try {
+                n = android.provider.Settings.Global.getString(getContentResolver(), "device_name");
+            } catch (RuntimeException ignored) { }
+            if (n == null || n.trim().isEmpty()) n = Build.MODEL;
+            return n == null ? "" : n.trim();
+        }
+
         @JavascriptInterface
         public void pickBookFolder() {
             runOnUiThread(() -> {

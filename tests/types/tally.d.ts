@@ -30,6 +30,7 @@ interface TallyBridge {
   setLock(on: boolean): void;
   setLockAfter(sec: number): void;
   pickBackupFolder(): void;
+  phoneName?(): string;
   pickBookFolder(): void;
   pickRestoreFile(): void;
   readAutoBackup(id: number): void;

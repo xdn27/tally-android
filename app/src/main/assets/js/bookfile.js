@@ -101,6 +101,12 @@ async function bookMemberRead(text, y) {
 let bookWriteT = 0;
 /* how the folder last answered: "" fine, else a problem's code (Settings says it) */
 let BOOK_ERR = "";
+/* records the folder's problem, or none; Settings, if open, shows the change (Pick the folder again) */
+function bookErr(e) {
+  if (e === BOOK_ERR) return;
+  BOOK_ERR = e;
+  if (V.screen === "settings" && !$("#pop").innerHTML) render();
+}
 /* a shared notebook with its key and a folder: what the folder work needs */
 const bookOn = () => !!(S.sync && S.sync.key && bookBridge() && !unreadable);
 /* after a save: this phone's file is written 3 s after the last one (save() calls it) */
@@ -137,7 +143,7 @@ async function bookWriteNow() {
 }
 /* window.tallyBookWrote(name, err): how a write went; a failed one is written again at the next save or poll */
 function onBookWrote(name, err) {
-  BOOK_ERR = err || "";
+  bookErr(err || "");
   if (err && name === bookFileOf(((S && S.sync) || {}).dev)) BOOK_LAST = "";
 }
 
@@ -165,10 +171,10 @@ function onBookList(o) {
   if (BOOK_CB && BOOK_CB.list) return BOOK_CB.list(o);
   if (!bookOn() || !o || o.error || !Array.isArray(o.files)) {
     BOOK_POLLING = false;
-    BOOK_ERR = (o && o.error) || BOOK_ERR;
+    bookErr((o && o.error) || BOOK_ERR);
     return;
   }
-  BOOK_ERR = "";
+  bookErr("");
   const own = bookFileOf(S.sync.dev),
     changed = o.files.filter(
       f => f && f.name !== own && f.name !== BOOK_FILE && (!f.modified || BOOK_SEEN.get(f.name) !== f.modified)

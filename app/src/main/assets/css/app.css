@@ -2488,6 +2488,14 @@ mark.hl {
   font-size: 1rem;
   font-weight: 600;
 }
+/* Settings → Shared notebook: its phones, each with when it last changed something */
+.book-phone {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.book-phone + .book-phone {
+  border-top: 1px solid var(--outline-variant);
+}
 
 /* sheet, dialog layer, snackbar */
 .sheet {

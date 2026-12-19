@@ -1746,8 +1746,10 @@ function settingsView() {
     ">" +
     TH("settings.wipe") +
     "</button>" +
-    (devBuild() ? bookTestHtml() : ""); // a shared notebook's test panel (book.js), in test builds only
-  if (BOOK_SHOW) setTimeout(bookQrRedraw); // its QR, drawn once the panel is in the page
+    (devBuild() ? bookTestHtml() : ""); // passing a shared notebook's file by hand (book.js), in test builds only
+  /* Shared notebook (book.js): only with a shell that keeps a shared folder */
+  if (canBook()) h += sec(TH("book.title")) + bookHtml();
+  if (BOOK_SHOW) setTimeout(bookQrRedraw); // its QR, drawn once the section is in the page
   const ver =
     window.Android && Android.getVersion
       ? (() => {

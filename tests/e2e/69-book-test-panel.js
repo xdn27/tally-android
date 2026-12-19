@@ -1,5 +1,5 @@
 // A shared notebook's test panel (docs/specs/sync.md §11, step 3; js/book.js): Settings of a test build ("-dev" in its
-// version) shows "Shared notebook (test)", a release doesn't. Share this notebook makes it shared under the name typed;
+// version) shows "Shared notebook by hand (test)", a release doesn't. Share this notebook makes it shared under the name typed;
 // Save my file saves this phone's state through Android's save dialog; Merge a file reads another phone's file through
 // the restore picker and says what came; an Undo still on screen goes before a merge (spec §10, 12), so the other
 // phone's entries stay; another notebook's file or this phone's own is refused; Leave keeps the notebook, unshared;
@@ -64,19 +64,19 @@ const ok = (c, m) => {
 
   // ---- shown in a test build only
   await settings();
-  ok(await page.isVisible("text=Shared notebook (test)"), "a test build's Settings show the test panel");
+  ok(await page.isVisible("text=Shared notebook by hand (test)"), "a test build's Settings show the test panel");
   await page.evaluate(() => {
     /** @type {any} */ (window).VERSION = "1.5.8";
   });
   await settings();
-  ok(!(await page.isVisible("text=Shared notebook (test)")), "a release's Settings don't");
+  ok(!(await page.isVisible("text=Shared notebook by hand (test)")), "a release's Settings don't");
   await page.evaluate(() => {
     /** @type {any} */ (window).VERSION = "1.5.8-dev";
   });
   await settings();
 
   // ---- share
-  await page.fill("#book-name", "Ayah");
+  await page.fill("#book-hand-name", "Ayah");
   await tap('[data-act="book-start"]');
   let r = await page.evaluate(() => ({ name: S.sync && S.sync.name, ver: !!(S.sync && S.sync.ver["txns:a1"]) }));
   ok(r.name === "Ayah" && r.ver, "Share this notebook: shared under the name typed, every entry with a version");
@@ -139,13 +139,13 @@ const ok = (c, m) => {
     undo: !!$('#snack [data-act="undo"]'),
   }));
   ok(r.ids === "b1,b2" && r.cash === 90, "Merge a file: Ibu's entries are in, the balance counts them");
-  ok((await snackText()).includes("New entries: 2 from Ibu"), "Merge a file: the message says what came from whom");
+  ok((await snackText()).includes("2 new entries from Ibu"), "Merge a file: the message says what came from whom");
   ok(!r.undo, "12: the Undo from before the merge is gone, so it can't take Ibu's entries out");
   ok(await page.isVisible("text=Ibu"), "the panel lists the other phone");
 
   // ---- the same file again, this phone's own, another notebook's
   await tap('[data-act="book-merge"]');
-  ok((await snackText()).includes("Nothing new"), "the same file again: Nothing new");
+  ok((await snackText()).includes("Already up to date"), "the same file again: Already up to date");
   await page.evaluate(() => {
     const W = /** @type {any} */ (window);
     W.NEXT_FILE = W.SAVED[W.SAVED.length - 1].text;
@@ -181,7 +181,7 @@ const ok = (c, m) => {
     W.NEXT_FILE = JSON.stringify({ ...o, name: "Kakak" });
   });
   const saved0 = await page.evaluate(() => /** @type {any} */ (window).SAVED.length);
-  await page.fill("#book-name", "Ayah again");
+  await page.fill("#book-hand-name", "Ayah again");
   await tap('[data-act="book-join"]');
   ok(await page.isVisible("text=Join “Kakak”?"), "Join from a file: asks first, naming the notebook's phone");
   await tap('[data-act="ask-ok"]');
