@@ -1150,7 +1150,9 @@ function saveFix() {
     ts = Date.now(),
     mutate = () => {
       const x = { id: xid, ts, type: "adjust", amount: d, account: id, date: today(), note: "" },
-        f = S.txns.find(t => fixFolds(t) && t.account === id && t.date === x.date);
+        f = S.txns.find(
+          t => fixFolds(t) && t.account === id && t.date === x.date && (!t.mk || (!!S.sync && t.mk === S.sync.dev))
+        );
       if (f) fixFold(f, x, S.txns);
       else S.txns.push(x);
     };

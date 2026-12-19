@@ -332,7 +332,8 @@ function mirrorNow() {
   mirrorT = 0;
   if (!S.settings.backup.on || !canBackup() || unreadable) return;
   try {
-    Android.setBackupData(savedJson || JSON.stringify(S)); // what save() just stored (stringified once)
+    /* what save() just stored (stringified once); a shared notebook's without its sync data */
+    Android.setBackupData(S.sync ? bookPlainJson() : savedJson || JSON.stringify(S));
   } catch (e) {}
 }
 /* the daily alarm: on/off and its time; not while the saved data couldn't be read (the notebook in use is a blank

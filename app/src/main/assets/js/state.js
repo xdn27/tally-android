@@ -79,8 +79,10 @@ const autoNote = n =>
 /* an entry's note as shown: a balance fix's or a fee's own name (key) in today's language, unless the user wrote one */
 const noteShown = (t, key) => (!t.note || autoNote(t.note) ? T(key) : t.note);
 /* Brings any saved state or backup (old or new format) to the current shape without changing any balance.
-   A backup can come from anywhere, so ids, currencies, colours and numbers are checked here, once. */
-function migrate(o) {
+   A backup can come from anywhere, so ids, currencies, colours and numbers are checked here, once. keepSync: the
+   notebook's own saved data (loadState), whose sync data (S.sync, a shared notebook: sync.js) is kept when well
+   formed; a backup's never is. */
+function migrate(o, keepSync) {
   const s = blank();
   if (!o || typeof o !== "object") return s;
   /* text from a field that may hold anything (an object would make String() throw); a stored amount (one the app
@@ -333,6 +335,17 @@ function migrate(o) {
           Math.abs(st.reduce((a, x) => a + x.amount, 0) - (t.was != null ? t.was : t.amount)) < 0.0005 * st.length
         )
           t.steps = st;
+        /* set in a shared notebook (sync.js, bookFixes): what it was set to, what its phone knew then (the newest
+           version from each phone) and the phone that made it; an older Tally drops them, and its amount stays right */
+        const kn = t0.knew && typeof t0.knew === "object" ? t0.knew : null;
+        if (okNum(t0.set) && kn && typeof t0.mk === "string" && BOOK_ID.test(t0.mk)) {
+          t.set = rnd(+t0.set);
+          t.knew = {};
+          Object.keys(kn).forEach(d => {
+            if (BOOK_ID.test(d) && HLC.test(kn[d])) t.knew[d] = kn[d];
+          });
+          t.mk = t0.mk;
+        }
       } else if (t0.type === "loan") {
         if (!t0.loan) return null;
         t.dir = t0.dir === "in" ? "in" : "out";
@@ -448,6 +461,8 @@ function migrate(o) {
       ...(isDay(x.asOf) && day(x.asOf) === x.asOf ? { asOf: x.asOf } : {}), // a day that never was is no day
     }));
   uniq(s.assets);
+  const sy = keepSync && o.sync ? bookRead(o.sync) : null;
+  if (sy) s.sync = sy;
   return s;
 }
 let S = blank();
@@ -488,7 +503,7 @@ function shellCopy() {
 function readNotebook(t) {
   try {
     const o = JSON.parse(String(t).replace(/^\uFEFF/, "")); // a byte-order mark from an editor
-    return o && typeof o === "object" && !Array.isArray(o) ? migrate(o) : null;
+    return o && typeof o === "object" && !Array.isArray(o) ? migrate(o, true) : null;
   } catch (e) {
     return null;
   }
@@ -538,6 +553,7 @@ function save() {
   /* while the saved data can't be read, the blank stand-in isn't stored over it: the text found stays as it was, so
      the next start asks again (Undo of a restore leads back here too), until something is added: a new notebook */
   const standIn = unreadable && !S.accounts.length && !S.txns.length && !S.loans.length && !S.assets.length;
+  if (S.sync && !standIn) bookStamp(S); // a shared notebook: what changed gets its version (sync.js)
   savedJson = standIn ? unreadable : JSON.stringify(S);
   saveSeq++;
   const shell = !!(window.Android && Android.keepState);

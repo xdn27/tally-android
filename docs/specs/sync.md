@@ -1,0 +1,340 @@
+# Shared notebook: one notebook on several phones
+
+Status: Draft (2026-12-19), for the maintainer's review. Step 2 of §11 is built (`js/sync.js`, tests/e2e/68-sync.js):
+the merge, the stamps and the fixes, with nothing on screen. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
+design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
+before work starts.
+
+Decided so far (docs/decisions.md, 2026-12-19): a shared notebook is made and joined by QR; joining backs up the
+phone's own notebook first and then takes the shared one; the QR is scanned with the camera inside the page.
+
+## 1 · What it is
+
+1. Two to eight phones, say a family, keep **one notebook**. Anyone can write in it. Each phone sees what the others
+   wrote once the shared folder has carried it over, usually within seconds to minutes.
+2. **Tally still has no internet permission, no account and no server.** The phones exchange files through a folder
+   that another app keeps in step: Syncthing (the first one to support), or a cloud app once checked (§9).
+3. Everything in the folder is encrypted with the notebook's key, which only travels in the QR.
+4. A notebook that is not shared works exactly as today. Nothing in this spec changes what it saves or how it counts.
+
+Not in the first version: merging two notebooks that were kept apart, sharing only some accounts, "view only" members,
+and sync over Wi-Fi or Bluetooth.
+
+## 2 · Words
+
+- **Shared notebook:** a notebook with sync turned on. It has an id and a 256-bit key.
+- **Member:** one phone in it, with a random device id and a name typed at join ("Ibu's phone").
+- **Member file:** the one file each member writes in the shared folder. A member never writes another's file.
+- **Version:** a hybrid logical clock (HLC) stamp, `"<ms>-<counter>-<device>"`, compared as a tuple. It is never lower
+  than any version the phone has seen, so a phone whose clock is wrong still orders its changes after what it read.
+
+## 3 · What is shared and what stays on each phone
+
+| Shared (synced) | Per phone (never synced) |
+| --- | --- |
+| `accounts`, `types`, `cats`, `txns`, `loans`, `assets` | `theme`, `haptics`, `hapticLevel`, `donut`, `hide`, `home` |
+| the order of each list above (§5.4) | `remind`, `backup`, `backupAsk`, `savedBackup`, `lastCheck` |
+| `settings.cur` (main currency) | `chipOrder` (Home's chips), `lastAcc`, `lastAccIn`, `dragTip` |
+| `settings.week`, `settings.clock` | `customCols`, `hiddenCols`, `hiddenTypes`, `searchArch` |
+| `hiddenPeople`, `hiddenPayees`, `hiddenUnits` (union, §5.3) | history search's recent searches (already never in `S`) |
+
+`settings.goneCats` is not synced as a list: it follows the categories' own tombstones.
+
+## 4 · Saved data
+
+### 4.1 Sync metadata: `S.sync`
+
+The metadata is kept inside `S` so that it is saved in the same write as the data, and so the shell's copy
+(`SavedCopy.java`) and `loadState()`'s newest-copy rule cover it too. If the metadata could be lost while the data stayed,
+the next save would stamp every entity as new and overwrite other members' newer changes.
+
+```js
+S.sync = {
+  book: "…",            // notebook id ([A-Za-z0-9-]{16})
+  dev: "…",             // this phone's device id
+  name: "Ibu's phone",  // this member's name
+  clock: "…",           // the highest version seen or made here (HLC)
+  ver: { [kind + ":" + id]: ["<hlc>", "<by>", "<born>"] }, // each entity's version, the device that first wrote it
+                                                         // and when (born: its first version)
+  gone: { [kind + ":" + id]: ["<hlc>", "<by>", "<born>"] }, // tombstones
+  order: { [kind]: ["<hlc>", [ids…]] },           // each list's order
+  base: { [kind + ":" + id]: "<hash>" },          // what each entity was at the last stamp, to find changes (§4.3)
+  members: { [dev]: { name, seen: "<hlc>" } },    // who has written, and the newest version read from each
+}
+```
+
+- `migrate()` keeps `S.sync` only when it is well formed, and checks every id with `sid()`.
+- **Never in a backup or the CSV.** Save backup and the auto backup's copy write the notebook without it
+  (`bookPlainJson()`), and `migrate()` keeps it only from the notebook's own saved data (`migrate(o, true)`, from
+  `readNotebook()`), never from a file being restored. A backup is a copy of the notebook, not a membership. Restoring
+  a backup into a shared notebook keeps the notebook shared: what the backup holds reaches the others as changes.
+- (2026-12-19, built) A tombstone keeps no value. When something still uses a deleted entity (§5.2), its newest live
+  copy comes from the phone that still had it, which is always the phone that used it.
+- The key is not in `S`. The shell keeps it, wrapped by the Android Keystore, and hands it to the page through the
+  bridge (§8, security review).
+
+### 4.2 Balance fixes keep what they were set to, and what their phone knew
+
+This is needed so that fixes add up when several phones write. Today a fix stores only the difference
+(`saveFix()`: `d = val − balances()[id]`), worked out from the entries this phone knew at that moment. When another
+phone's entry arrives later, the difference is wrong. For example, cash holds 100. Phone A writes a 50 expense. Phone
+B, not yet seeing it, counts 50 in the wallet and saves a fix of −50. After sync the wallet shows 0, not 50.
+
+(2026-12-19, built: replaces the draft's `target`, the balance the person typed. Working a fix out again from that
+would make a fix absorb every later edit of an older entry, also on the phone that made it, which today it doesn't.)
+
+1. In a shared notebook, a fix that changed on this phone gets three fields at the next stamp (§4.3):
+   - **`set`**: its first amount as it stands now (`fixFirst()`);
+   - **`knew`**: what this phone knew then, the newest `born` it had from each device (`bookKnew()`);
+   - **`mk`**: the phone that made it (kept when another phone edits it).
+2. After every merge (`bookFixes()`), each fix with `set` and `knew` has its first amount worked out again: `set`
+   less what the entries moved on its account that its phone **didn't know** (their `born` newer than `knew` has for
+   their device) and that were written before the fix's last save (`ts` earlier than its last step's). Its linked
+   entries keep what they took, so `amount` follows, and a fix saved in steps changes its last step.
+3. On the phone that made it, nothing changes: every entry it knew is left out, by definition. An older entry edited
+   later still changes the balance, as today, and a backdated entry written after the fix changes it only when the
+   person takes it out of the fix (`fixApply`).
+4. A fix of a deleted account's other side (`side`) and a move's record (`movedFrom`) get none of the three.
+5. **One fix per account per day, per phone:** `fixFoldDays` folds only fixes with the same `mk`, and "Doesn't match?"
+   folds a new fix only into this phone's fix of the day (or one from before sharing). Two phones fixing the same
+   account the same day keep a fix each; the later comes to what the earlier didn't explain (tests/e2e/68-sync.js, 9).
+6. `migrate()` keeps the three when well formed. An older Tally drops them, and that is safe: the amount it keeps is
+   right for what it knows. Only a shared notebook has them, so the data version moves (to 9, or the next number free
+   after #55) when the first version that can share is released, not before.
+7. Clock skew between phones can put an entry on the wrong side of a fix's `ts`. The first version accepts this,
+   because a fix is set by hand against real money. If it happens, the person sets the fix again.
+
+### 4.3 Finding changes: at `save()`
+
+Every change already goes through `save()`: forms, Undo, `applyNativeActions()`, quick add. So no mutation site
+changes. In a shared notebook, `save()` first runs `stamp()`:
+
+1. For each entity in each shared list, hash its JSON (keys sorted). If the hash differs from `base`, it gets a new
+   version and `base` takes the new hash.
+2. An id in `base` that is no longer in its list becomes a tombstone in `gone` with its last value, and leaves
+   `base` and `ver`.
+3. A list whose ids are in a different order than `order` gets a new order version. (2026-12-19, built: only when
+   ids it already had moved; an id added or gone changes the stored list but not its version, so adding an account
+   can't undo another phone's drag.)
+4. The shared settings (§3) are one entity, `settings:shared`.
+
+A JSON stringify of each entity is quick: a notebook of 20 000 entries hashes in well under 100 ms on a mid phone. That
+is to be measured, and if needed only the lists a change touched are compared.
+
+## 5 · Merging
+
+Merging is a **pure function** in its own file, `js/sync.js`: `merge(local, ...memberStates) → state`. It touches no
+DOM and no bridge, so it is tested on its own (§10).
+
+### 5.1 One entity
+
+- Each entity is compared by its version: the higher one wins, whole. If a version is equal, the content is equal.
+- A tombstone and a live copy are compared the same way: a delete wins over older edits, and an edit made after the
+  delete brings the entity back.
+- Whole-entity wins mean that, if two people edit the same entry at the same time (one the note, one the amount), one
+  edit is lost. This is accepted in the first version because it is rare with a family's notebook. If it comes up in
+  practice, merging field by field is the next step.
+
+### 5.2 References win over deletes
+
+`migrate()` drops an entry whose account is gone (`okAcc`) and a loan without an account. After sync that would lose
+data without a word: one phone deletes an account while another writes in it. So, before the repair step:
+
+1. An account, type, category or loan that is a tombstone but still used by a live entity comes back from its
+   tombstone's value: an account and a category come back **archived** or **hidden**, so nothing moves on screen.
+   This counts as a new change, and the merge message says so (§7.3).
+2. A deleted loan (`deleteEntries` removes a loan when its last draw goes) whose payment arrives from another phone
+   comes back the same way.
+
+### 5.3 Shared settings and lists
+
+- `settings:shared` is one entity, and the newer one wins.
+- `hiddenPeople`, `hiddenPayees` and `hiddenUnits` are merged as a union. Showing a hidden name again on one phone
+  only shows it there until the next merge. This is accepted, because a name hidden by mistake comes back from Settings.
+
+### 5.4 Order
+
+Each list's order (`accounts` as dragged in Assets, `cats` as on the ring, …) is one entity per list. The newer order
+wins (two of the same version: by their text, so every phone takes the same). Ids it doesn't name, added elsewhere
+since, come at the end, as a new account does on one phone. (2026-12-19, built: the draft put them after the id
+before them, which put a new account in the middle of the list.)
+
+### 5.5 Repair, the same on every phone
+
+After the entities are merged, the state goes through `migrate()`, which already keeps fee links (`feeOf`/`feeId`) in
+pairs, folds one fix per account per day (`fixFoldDays`) and checks fix links (`fixLinksCheck`). Then §4.2 runs
+again for the fixes. Every repair must give **the same result on every phone from the same merged data**, so that
+phones agree without passing changes back and forth:
+
+- `fixFoldDays` keeps the oldest fix by `ts`; the merge hands `migrate()` the entries sorted by `(ts, id)`, so a tie
+  folds the same way everywhere.
+- `uniq()` gives a repeated id a fresh random one. In a merged notebook that must not happen. Ids are already unique
+  across phones (`newId()`: 7 random base-36 characters and the time), and a repeat in merge input is a bug for the
+  tests to catch.
+
+What the repair changes is stamped at the next `save()` like any change. Since every phone repairs the same way, the
+copies agree and the stamps stop.
+
+### 5.6 Undo, forms and native actions
+
+- A merge that changes anything calls `dropUndo()` first, as `applyNativeActions()` does. `withUndo`'s snapshot holds
+  whole lists, so an Undo after a merge would take other phones' entries out.
+- A merge waits while a sheet or dialog is open. It runs when that closes, so an open form never shows an entry that
+  changed under it. Saving an edit to an entry another phone deleted brings it back (§5.1).
+- `applyNativeActions()` (+1 day from a notification) saves through `save()`, so it is stamped like any change.
+
+## 6 · The shared folder
+
+```
+Tally – Family/                    the folder each member picks (Android's folder picker, as auto backup)
+  tally-book.json                  plain: {"tally":"book","format":1,"book":"<id>","name":"Family","check":"<base64>"}
+  tally-<device id>.json           one per member, encrypted (§6.2)
+```
+
+### 6.1 Writing and reading
+
+1. A member writes **its whole shared state** (the shared lists, `ver`, `gone`, `order`, `settings:shared`, its
+   members list) to its own file. This is state-based: no change log, no cursors and no compacting. Reading a file
+   twice changes nothing.
+2. A write starts 3 s after the last `save()`, and when Tally goes to the background. It goes through a temporary file
+   and is then renamed, as `BackupReceiver` already writes the backup (`TEMP`), so a reader never sees half a file.
+3. A read happens when Tally starts or comes back to the front, every 60 s while it is open, and from "Sync now" in
+   Settings. Only member files whose last-modified time changed are read and decrypted.
+4. There is no work in the background in the first version: no alarm, no WorkManager. Reminders and the widget use
+   this phone's copy as it last merged.
+5. Files the sync app makes when it sees a conflict (Syncthing's `*.sync-conflict-*`, a cloud app's "(1)") are left
+   alone, never read and never deleted. A member file is only ever written by its own phone, so such files should not
+   appear.
+6. The shell does the file work (SAF, `DocumentsContract`, as in `BackupReceiver`): `syncWrite(text)`,
+   `syncList() → [{dev, modified}]`, `syncRead(dev) → text`. The page encrypts, decrypts and merges.
+
+### 6.2 Encryption
+
+- AES-256-GCM through Web Crypto in the page (`crypto.subtle`, available because the page is served over https by
+  `WebViewAssetLoader`). The key is 32 random bytes made by `crypto.getRandomValues` when the notebook is created.
+- Each write uses a fresh random 12-byte IV. The additional data is `book + ":" + device`, so a file renamed to another
+  member's name, or copied from another notebook, fails to open.
+- File: `{"tally":"member","format":1,"book":"…","dev":"…","iv":"<b64>","data":"<b64>"}`. The data is gzip-free JSON
+  for now, to be measured.
+- `tally-book.json`'s `check` is the encryption of a fixed text, so a joining phone knows the key and the folder go
+  together before it reads any member file.
+- To be settled in the security review shared with #42 (docs/specs/42-protected-backups.md): how the Keystore wraps the
+  key, and whether to share one routine with protected backups.
+
+## 7 · Screens
+
+Settings gets a section **Shared notebook**, after Your data.
+
+### 7.1 Make a shared notebook
+
+1. "Share this notebook" first explains in two lines that the notebook will live in a folder that your sync app keeps
+   on every phone, and that everyone with the QR can read and write it.
+2. The person picks the folder and types this phone's name (suggested: the phone's model).
+3. Tally makes the id and key, writes `tally-book.json` and its member file, and shows **"Add a phone"**.
+4. **Add a phone** shows the QR behind a "Show QR" button, with the warning "Anyone who sees this code can open your
+   notebook." Under it is "Copy code instead", which copies the same text for a phone that can't scan.
+
+### 7.2 Join
+
+1. "Join a shared notebook" opens the camera inside the page (§8) with a frame and "Point at the QR on the other
+   phone", and "Type the code instead" below.
+2. When the code is read, the person picks the shared folder. Tally checks `tally-book.json` (same id, `check` opens).
+   If the folder holds another notebook or none, it says so and asks again.
+3. If this phone has data, Tally says "Your own notebook will be saved as a backup file, then replaced by Family", with
+   Join and Cancel. The backup is the usual backup file (`saveBackup`), written into the folder the person picks.
+4. Tally reads every member file, merges them, writes its own file and opens Home with "Joined Family".
+
+### 7.3 Every day
+
+- After a merge that brought something, the snackbar says "3 new entries from Ibu's phone" (plural keys, one key per
+  case, as docs/decisions.md 2026-11-07 asks). If §5.2 brought something back: "Kept Cash: Ibu's phone wrote in it".
+- History: an opened entry shows "Written on Ibu's phone" (from `ver[…][1]`). Filters get **Written by** while the
+  notebook has two members or more. The row itself stays as it is (docs/design.md §12: short texts).
+- Settings → Shared notebook lists the members, each with the time of its last change, then "Sync now" and the
+  folder.
+- If the folder can't be reached (permission gone, folder deleted), Settings says so with "Pick the folder again".
+  The notebook keeps working on this phone in the meantime.
+
+### 7.4 Leave, and remove a member
+
+- **Leave** keeps this phone's copy as a notebook of its own, deletes this phone's member file and ends sync here.
+- **Remove a member** can only be done by **changing the key**. There is no server to shut anyone out, so a removed
+  phone keeps what it already has. The phone that removes makes a new key, writes its file with it and shows a new QR,
+  and the other members scan it again. Until they do, they see "This notebook's code changed: scan the new QR". The
+  removed member's file is ignored from then on, by device id.
+
+## 8 · The camera and the QR inside the page
+
+- **Showing:** the QR is drawn in the page with `qrcode-generator` (MIT), added to `js/` and to
+  THIRD_PARTY_NOTICES.md. The text is `tally1:<book>:<key, base64url>:<name>`, about 80 characters, version 5 at
+  level M.
+- **Scanning:** `navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}})` into a `<video>`. Every
+  few frames are drawn to a canvas and read with `jsQR` (Apache-2.0, added to `js/`, its license already in
+  LICENSES/).
+- **Shell:** `AndroidManifest.xml` gets `CAMERA`, and `<uses-feature android:name="android.hardware.camera"
+  android:required="false" />` so that tablets without a camera can still install it. `MainActivity` sets a
+  `WebChromeClient` whose `onPermissionRequest` grants only `RESOURCE_VIDEO_CAPTURE`, only to the app's own origin, and
+  only after the person allows `CAMERA` when Android asks. The camera is never asked for anywhere else.
+- **Check on WebView 87:** `getUserMedia` on `appassets.androidplatform.net`, and whether the page's CSP
+  (`default-src 'none'`) allows a `MediaStream` in `srcObject`. If not, add `media-src 'self' blob: mediastream:`.
+- README's permission table gets a Camera row: "only to scan a shared notebook's QR, when you join one".
+
+## 9 · Which sync apps work
+
+To be checked on real phones before the version that ships it says so:
+
+- **Syncthing** (Syncthing-Fork on F-Droid): a normal folder, which the folder picker opens. This is expected to work
+  and is the one to support first.
+- **Google Drive, OneDrive, Dropbox:** their `DocumentsProvider` may not offer a folder to pick
+  (`ACTION_OPEN_DOCUMENT_TREE`), or may not show another phone's new file until opened. To be checked, together with
+  roadmap 1.9.0's "a daily copy in your own cloud", which needs the same answer.
+
+## 10 · Tests
+
+`js/sync.js` gets unit tests in the e2e harness (page loaded, no UI): each case builds two or three member states,
+merges them and checks the result **and** that merging in any order gives the same result. (2026-12-19: 1–11, 13 and
+14 are in tests/e2e/68-sync.js, with joining and `save()`; 12 comes with the screens, 15 and 16 with the files.)
+
+1. Two phones each add entries offline. After merging, both have all of them and the balances are equal.
+2. The fix example in §4.2: wallet 100, A spends 50, B fixes to 50 → balance 50, and the fix is 0.
+3. A fix with steps (folded twice that day), with an entry from another phone before the first step.
+4. A backdated entry written after a fix, taken out of it (`fixApply`), and one not taken out: as on one phone.
+5. Same entry edited on two phones: the newer version wins whole. A delete against an older edit: deleted. An edit
+   after a delete: back.
+6. An account deleted on A while B writes in it: the account comes back archived, and nothing is dropped.
+7. A charge and its purchase (`feeOf`/`feeId`) arriving at different times stay paired once both are in.
+8. A loan's last draw deleted on A while B records a payment: the loan comes back with both.
+9. Two phones make a fix on the same account and day: a fix each, the later at what the earlier didn't explain, the
+   same on both, with no back and forth after.
+10. Order: A drags the accounts, B adds one. A's order wins and B's account comes last.
+11. Clocks: B's clock is a day behind. Its new changes still win over what it read (HLC).
+12. Undo after a merge is gone, so the other phone's entries stay.
+13. Stamping: a save that changes nothing stamps nothing, and a merge that brings nothing writes nothing.
+14. `migrate()` keeps a good `S.sync` and a fix's `set`, `knew` and `mk`, and drops broken ones. A backup never holds `S.sync`.
+15. Encryption: a file from another notebook, another member's name or with a changed byte fails to open, and the
+    notebook is left as it was.
+16. Size: 20 000 entries, stamped and merged within a time budget to be set on a mid phone.
+
+Shell (Robolectric): `syncWrite` goes through the temporary file. `syncList` skips conflict copies.
+`onPermissionRequest` grants only video and only to the app's origin.
+
+## 11 · Order of work
+
+1. This spec reviewed. The roadmap and decisions updated.
+2. `js/sync.js` with tests 1–13, and the fixes' `set`, `knew`, `mk` (§4.2) with test 14. Nothing on screen yet.
+3. Exchange by file through Android's Share, hidden behind a developer switch, to try the merge on real phones.
+4. Folder, encryption, QR and camera, and the screens in §7. Security review together with #42.
+5. Released after 1.9.0 (protected backups), since it shares the key handling and the review.
+
+## 12 · Open questions
+
+- Is the HLC stamp enough as "who wrote it", or should an entry also record who **last** edited it?
+- How many members, at most: eight is a guess.
+- Tombstones are kept forever (id, version and last value). Do they need trimming after a year? A phone that was away
+  longer than that would bring deleted entries back.
+- Should a member's name sync to the others when it is renamed? (Proposed: yes, in its member file.)
+- Should the first version show a per-phone total ("Ibu spent this month …")? (Proposed: no. Filters → Written by is
+  enough.)
+- Delete all data in a shared notebook: today it drops `S.sync` with everything else, so this phone simply stops
+  sharing and the others keep the notebook. Should it ask "Leave the shared notebook?" instead? (Proposed: yes.)

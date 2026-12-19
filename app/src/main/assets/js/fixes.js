@@ -233,7 +233,9 @@ function fixFoldDays(txns) {
     .filter(fixFolds)
     .sort(byOldest)
     .forEach(t => {
-      const k = t.account + " " + t.date + (t.archived ? " a" : ""), // an archived fix folds only with archived ones
+      /* an archived fix folds only with archived ones, and in a shared notebook a fix only with its own phone's
+         (sync.js: each keeps what its phone knew) */
+      const k = t.account + " " + t.date + (t.archived ? " a" : "") + (t.mk ? " " + t.mk : ""),
         f = first.get(k);
       if (!f) first.set(k, t);
       else {

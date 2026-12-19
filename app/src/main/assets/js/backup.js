@@ -136,6 +136,8 @@ function restorePlan(t) {
       if (!unreadable) n.settings.backup = { ...S.settings.backup };
       else if ((backupStatus() || {}).on) n.settings.backup.on = true;
       if (S.settings.hide) n.settings.hide = true;
+      /* a shared notebook stays shared: what the backup holds reaches the other phones as changes (sync.js) */
+      if (S.sync) n.sync = S.sync;
       unreadable = null; // a real notebook again: auto backup may follow it
       S = n;
       commit();
@@ -288,7 +290,7 @@ let AFTER_SAVE = null,
 function saveBackup(then) {
   const bridged = !!(window.Android && Android.saveFile); // else there's no save dialog to wait for
   SAVING_BACKUP = bridged;
-  saveOut("tally-backup-" + today() + ".json", "application/json", JSON.stringify(S), then);
+  saveOut("tally-backup-" + today() + ".json", "application/json", S.sync ? bookPlainJson() : JSON.stringify(S), then);
   if (!bridged && then) then();
 }
 /* Delete all data: always offers a backup first, since even an existing one may miss the latest entries (Save backup /
