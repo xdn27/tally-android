@@ -10,7 +10,6 @@
  * in an entry its phone never saw (bookFixes, spec §4.2). Nothing here runs in a notebook that isn't shared.
  */
 "use strict";
-/* exported bookStart, bookJoin -- the screens of spec §7 (make, join) will call them; tests/e2e/68-sync.js does now */
 
 /* the lists that are shared, entity by entity; every one but the entries also shares its order */
 const BOOK_KINDS = ["accounts", "types", "cats", "txns", "loans", "assets"];
@@ -22,6 +21,8 @@ const BOOK_HIDDEN = ["hiddenPeople", "hiddenPayees", "hiddenUnits"];
 const BOOK_ID = /^[A-Za-z0-9]{1,32}$/;
 const HLC = /^\d{13}-\d{4}-[A-Za-z0-9]{1,32}$/;
 
+/* the time a version starts from (ms); tests/e2e/68-sync.js sets its own, as a phone with its clock behind */
+let bookNow = () => Date.now();
 /* ---- versions: "<ms, 13 digits>-<counter, 4 digits>-<device>", compared as text ---- */
 const hlcOf = (ms, n, dev) =>
   String(Math.max(0, Math.floor(ms))).padStart(13, "0") + "-" + String(n).padStart(4, "0") + "-" + dev;
@@ -93,7 +94,7 @@ function bookKnew(y) {
 
 /* Makes notebook s a shared one, or this phone's share of one (book: {book, dev, name}): every entity gets a version
    from this phone. Returns s. */
-function bookStart(s, book, now = Date.now()) {
+function bookStart(s, book) {
   s.sync = {
     book: book.book,
     dev: book.dev,
@@ -105,13 +106,13 @@ function bookStart(s, book, now = Date.now()) {
     base: {},
     members: {},
   };
-  bookStamp(s, now);
+  bookStamp(s);
   return s;
 }
 /* Joins a shared notebook (spec §7.2) on phone notebook s, whose own lists are dropped (the caller backed them up
    first): its per-phone settings stay, its shared settings and empty lists lose to everything the others wrote (the
    oldest version there is), and the others' states (ins) are merged in. Returns bookMerge()'s result. */
-function bookJoin(s, book, ins, now = Date.now()) {
+function bookJoin(s, book, ins) {
   const zero = hlcOf(0, 0, "0");
   BOOK_KINDS.forEach(kind => (s[kind] = []));
   s.sync = {
@@ -128,13 +129,14 @@ function bookJoin(s, book, ins, now = Date.now()) {
   s.sync.ver[BOOK_SET] = [zero, "0", zero];
   s.sync.base[BOOK_SET] = bookHash(bookSettings(s));
   BOOK_ORDERED.forEach(kind => (s.sync.order[kind] = [zero, []]));
-  return bookMerge(s, ins, now);
+  return bookMerge(s, ins);
 }
 /* Finds what changed in shared notebook s since its last stamp, and gives each change a new version: an entity whose
    text differs, one that is new, one that went (a tombstone, `gone`), a list in another order, the shared settings. A
    balance fix changed here first keeps what it is set to now and what this phone knows (bookFixes). Run by save().
    Returns how many changes it found. */
-function bookStamp(s, now = Date.now()) {
+function bookStamp(s) {
+  const now = bookNow();
   const y = s.sync,
     live = new Set(),
     pin = [];
@@ -379,8 +381,8 @@ function bookOrder(orders, live) {
    (bookFixes); what that changes gets a version from what it changed (hlcBump), the same everywhere. s's own last
    changes are stamped first (bookStamp), and nothing else in s changes. Returns { s: the merged notebook, got:
    {device: new entries from it}, kept: [{kind, id, name}] (what came back), changed: whether it differs from s }. */
-function bookMerge(s, ins, now = Date.now()) {
-  bookStamp(s, now);
+function bookMerge(s, ins) {
+  bookStamp(s);
   const y = s.sync,
     srcs = [bookIn(bookOut(s), y.book)].concat(ins.filter(o => o && o.book === y.book && o.dev !== y.dev)),
     win = new Map(),

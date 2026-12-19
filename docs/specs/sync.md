@@ -1,7 +1,8 @@
 # Shared notebook: one notebook on several phones
 
-Status: Draft (2026-12-19), for the maintainer's review. Step 2 of §11 is built (`js/sync.js`, tests/e2e/68-sync.js):
-the merge, the stamps and the fixes, with nothing on screen. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+Status: Draft (2026-12-19), for the maintainer's review. Steps 2 and 3 of §11 are built: the merge, the stamps and
+the fixes (`js/sync.js`, tests/e2e/68-sync.js), and a test panel in Settings of test builds that passes files by hand
+(`js/book.js`, tests/e2e/69-book-test-panel.js). Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
 sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
 design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
 before work starts.
@@ -324,6 +325,10 @@ Shell (Robolectric): `syncWrite` goes through the temporary file. `syncList` ski
 1. This spec reviewed. The roadmap and decisions updated.
 2. `js/sync.js` with tests 1–13, and the fixes' `set`, `knew`, `mk` (§4.2) with test 14. Nothing on screen yet.
 3. Exchange by file through Android's Share, hidden behind a developer switch, to try the merge on real phones.
+   (2026-12-19, built: Settings → "Shared notebook (test)", shown only when the version ends in "-dev", as every test
+   build's does: Share this notebook, Save my file (Android's save dialog; send it on with any app), Merge a file and
+   Join from a file (the restore picker), Leave. Its texts are English only and not in the catalogues, since the panel
+   goes when step 4's screens come. Joining with data here saves a backup first and joins only once it is saved.)
 4. Folder, encryption, QR and camera, and the screens in §7. Security review together with #42.
 5. Released after 1.9.0 (protected backups), since it shares the key handling and the review.
 

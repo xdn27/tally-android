@@ -1745,7 +1745,8 @@ function settingsView() {
     off +
     ">" +
     TH("settings.wipe") +
-    "</button>";
+    "</button>" +
+    (devBuild() ? bookTestHtml() : ""); // a shared notebook's test panel (book.js), in test builds only
   const ver =
     window.Android && Android.getVersion
       ? (() => {

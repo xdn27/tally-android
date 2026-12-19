@@ -276,6 +276,12 @@ function pickRestoreFile() {
 }
 /* window.tallyRestore: the picked file's text, or why it couldn't be read; both null = cancelled */
 function onRestorePicked(text, err) {
+  if (BOOK_PICK) {
+    if (err) BOOK_PICK = null;
+    else if (text != null)
+      return bookPicked(text); // a shared notebook's file (book.js)
+    else BOOK_PICK = null;
+  }
   if (err) snack(nativeErr(err));
   else if (text != null) restoreText(text);
 }

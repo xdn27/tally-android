@@ -22,13 +22,6 @@ const JAVA = path.join(MAIN, "java/app/tally/expenses");
 const read = f => fs.readFileSync(f, "utf8");
 const lineAt = (s, i) => s.slice(0, i).split("\n").length;
 
-/* page code that counts as reached though nothing calls it yet, each with why: what it calls counts as reached too */
-const ROOTS = {
-  bookStart:
-    "a shared notebook's Make (docs/specs/sync.md §7.1): its screen comes in step 4 of §11; tests/e2e/68-sync.js",
-  bookJoin: "… its Join (§7.2), the same",
-  bookMerge: "… reading the other phones' files (§6.1), the same",
-};
 /* findings that are fine, each with why; key "<check>:<name>" */
 const ALLOW = {
   // e.g. "css-class:foo": "set by MainActivity on the WebView, not by the page",
@@ -113,8 +106,8 @@ const javaAll = java.map(j => j.src).join("\n");
       edges.get(o).add(n.name);
     });
   }
-  const seen = new Set(["<load>", ...Object.keys(ROOTS)]),
-    todo = ["<load>", ...Object.keys(ROOTS)];
+  const seen = new Set(["<load>"]),
+    todo = ["<load>"];
   while (todo.length) for (const n of edges.get(todo.shift()) || []) if (!seen.has(n)) seen.add(n) && todo.push(n);
   for (const [name, d] of decls)
     if (!seen.has(name)) report("js", name, at(d.p, d.n), "declared, but no running code reaches it");

@@ -898,6 +898,13 @@ document.addEventListener(
       case "wipe":
         wipeAll();
         break;
+      case "book-start":
+      case "book-join":
+      case "book-send":
+      case "book-merge":
+      case "book-leave":
+        bookAct(act);
+        break;
     }
   }
 );

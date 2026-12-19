@@ -26,7 +26,9 @@ const ok = (c, m) => {
 
   /* the helpers every case uses, in the page */
   await page.evaluate(() => {
-    const T0 = 1781600000000; // versions' "now" in these cases (ms); entries' ts are set by each case
+    /* versions' "now" in these cases (ms), ahead of the clock that makes and joins the notebook; entries' ts are set by
+       each case */
+    const T0 = Date.now() + 1e6;
     const W = /** @type {any} */ (window);
     W.T0 = T0;
     W.seed = () =>
@@ -66,23 +68,34 @@ const ok = (c, m) => {
       }
     };
     W.bal = s => W.on(s, () => balances());
+    /* runs fn at time ms on the versions' clock (bookNow) */
+    W.at = (ms, fn) => {
+      const keep = bookNow;
+      bookNow = () => ms;
+      try {
+        return fn();
+      } finally {
+        bookNow = keep;
+      }
+    };
+    W.stamp = (s, ms) => W.at(ms, () => bookStamp(s));
     /* a phone's file as the others read it: through JSON, checked */
     W.file = (s, now) => {
-      bookStamp(s, now);
+      W.stamp(s, now);
       return bookIn(JSON.parse(JSON.stringify(bookOut(s))), s.sync.book);
     };
     /* every phone reads every other's file, then each merges: the new notebooks, in the same order */
     W.swap = (phones, now) => {
       const files = phones.map(p => W.file(p, now));
-      return phones.map(p => bookMerge(p, files, now).s);
+      return phones.map(p => W.at(now, () => bookMerge(p, files).s));
     };
     /* phone A makes the notebook, B (and C) join it */
     W.family = (n = 2, s = W.seed()) => {
-      const a = bookStart(s, { book: "BK1", dev: "A", name: "Ayah" }, T0);
+      const a = bookStart(s, { book: "BK1", dev: "A", name: "Ayah" });
       const out = [a];
       ["B", "C"].slice(0, n - 1).forEach(d => {
         const j = migrate({});
-        out.push(bookJoin(j, { book: "BK1", dev: d, name: d === "B" ? "Ibu" : "Kakak" }, [W.file(a, T0)], T0 + 1).s);
+        out.push(bookJoin(j, { book: "BK1", dev: d, name: d === "B" ? "Ibu" : "Kakak" }, [W.file(a, T0)]).s);
       });
       return out;
     };
@@ -117,8 +130,8 @@ const ok = (c, m) => {
       same: W.same([a, b]),
       accs: b.accounts.map(x => x.name).join(","),
       cur: b.settings.cur,
-      stampB: bookStamp(b, W.T0 + 2),
-      stampA: bookStamp(a, W.T0 + 2),
+      stampB: W.stamp(b, W.T0 + 2),
+      stampA: W.stamp(a, W.T0 + 2),
     };
   });
   ok(r.same, "join: the new phone holds the same notebook, with the same versions");
@@ -133,8 +146,8 @@ const ok = (c, m) => {
     b.txns.push(W.ex("b1", W.T0 + 20, "2026-06-17", 20, "c"));
     b.txns.push(W.ex("b2", W.T0 + 30, "2026-06-17", 5, "e"));
     const files = [W.file(a, W.T0 + 100), W.file(b, W.T0 + 100)],
-      ra = bookMerge(a, files, W.T0 + 200),
-      rb = bookMerge(b, files.slice().reverse(), W.T0 + 200);
+      ra = bookMerge(a, files),
+      rb = bookMerge(b, files.slice().reverse());
     return {
       same: W.same([ra.s, rb.s]),
       n: ra.s.txns.length,
@@ -232,9 +245,9 @@ const ok = (c, m) => {
       a.txns.push(W.ex("x", W.T0 + 10, "2026-06-17", 10, "c"));
       [a, b] = W.swap([a, b], W.T0 + 100);
       first(a);
-      bookStamp(a, W.T0 + 200);
+      W.stamp(a, W.T0 + 200);
       second(b);
-      bookStamp(b, W.T0 + 300);
+      W.stamp(b, W.T0 + 300);
       [a, b] = W.swap([a, b], W.T0 + 400);
       return { x: a.txns.find(t => t.id === "x") || null, same: W.same([a, b]) };
     };
@@ -260,8 +273,8 @@ const ok = (c, m) => {
     W.on(a, () => dropAccount("e", false));
     b.txns.push(W.ex("b1", W.T0 + 500, "2026-06-17", 25, "e"));
     const files = [W.file(a, W.T0 + 600), W.file(b, W.T0 + 600)],
-      ra = bookMerge(a, files, W.T0 + 700),
-      rb = bookMerge(b, files, W.T0 + 700);
+      ra = bookMerge(a, files),
+      rb = bookMerge(b, files);
     const acc = ra.s.accounts.find(x => x.id === "e");
     return {
       acc: acc ? { archived: acc.archived } : null,
@@ -351,7 +364,7 @@ const ok = (c, m) => {
     W.fix(a, "fa", "c", 90, "2026-06-17", W.T0 + 1000);
     W.fix(b, "fb", "c", 90, "2026-06-17", W.T0 + 1100);
     [a, b] = W.swap([a, b], W.T0 + 2000);
-    const n1 = [bookStamp(a, W.T0 + 2100), bookStamp(b, W.T0 + 2100)];
+    const n1 = [W.stamp(a, W.T0 + 2100), W.stamp(b, W.T0 + 2100)];
     [a, b] = W.swap([a, b], W.T0 + 2200);
     return {
       fixes: a.txns
@@ -373,7 +386,7 @@ const ok = (c, m) => {
     const W = /** @type {any} */ (window);
     let [a, b] = W.family();
     a.accounts.reverse(); // Ayah drags Everyday above Cash
-    bookStamp(a, W.T0 + 500);
+    W.stamp(a, W.T0 + 500);
     b.accounts.push({
       id: "w",
       name: "Wallet",
@@ -398,9 +411,9 @@ const ok = (c, m) => {
     [a, b] = W.swap([a, b], W.T0 + 100);
     b.txns.find(t => t.id === "x").note = "from a slow clock";
     const late = W.T0 - 86400000;
-    bookStamp(b, late);
+    W.stamp(b, late);
     const files = [W.file(a, W.T0 + 200), W.file(b, late)];
-    const ra = bookMerge(a, files, W.T0 + 300).s;
+    const ra = bookMerge(a, files).s;
     return { note: ra.txns.find(t => t.id === "x").note, ver: b.sync.ver["txns:x"][0] > a.sync.ver["txns:x"][0] };
   });
   ok(r.ver && r.note === "from a slow clock", "11: a change made after reading still wins, though its clock is behind");
@@ -413,9 +426,9 @@ const ok = (c, m) => {
     W.fix(b, "fb", "c", 85, "2026-06-17", W.T0 + 20);
     c.accounts[0].name = "Dompet";
     [a, b, c] = W.swap([a, b, c], W.T0 + 100);
-    const stamps = [a, b, c].map(p => bookStamp(p, W.T0 + 200)),
+    const stamps = [a, b, c].map(p => W.stamp(p, W.T0 + 200)),
       files = [a, b, c].map(p => W.file(p, W.T0 + 300)),
-      again = [a, b, c].map(p => bookMerge(p, files, W.T0 + 400).changed);
+      again = [a, b, c].map(p => bookMerge(p, files).changed);
     return { same: W.same([a, b, c]), stamps, again, cash: W.bal(c).c, name: a.accounts[0].name };
   });
   ok(r.same && r.cash === 85 && r.name === "Dompet", "13: three phones agree after one exchange");
@@ -427,7 +440,7 @@ const ok = (c, m) => {
     const W = /** @type {any} */ (window);
     const [a] = W.family();
     W.fix(a, "fa", "c", 90, "2026-06-17", W.T0 + 1000);
-    bookStamp(a, W.T0 + 1100);
+    W.stamp(a, W.T0 + 1100);
     const text = JSON.stringify(a),
       back = migrate(JSON.parse(text), true),
       plain = migrate(JSON.parse(text)),
