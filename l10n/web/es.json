@@ -1178,6 +1178,9 @@
     "rekeyQ": "{{name}} cambió el código de este cuaderno. Escanea su nuevo QR para seguir sincronizando.",
     "rekeyScan": "Escanear el nuevo QR",
     "rekeyed": "Código actualizado. Sincronizando de nuevo",
-    "notThis": "Ese es el código de otro cuaderno."
+    "notThis": "Ese es el código de otro cuaderno.",
+    "wipeQ": "¿Salir del cuaderno compartido?",
+    "wipeBody": "Borrar todos los datos lo borra solo en este teléfono, y este teléfono sale del cuaderno compartido. Los otros teléfonos lo conservan tal como está.",
+    "wipeOk": "Continuar"
   }
 }

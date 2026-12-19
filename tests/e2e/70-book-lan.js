@@ -485,6 +485,26 @@ const ok = (c, m) => {
   };
   ok(!r.a && !r.b && !r.c, "the removed phone's entry reaches no one, and Ayah's new one doesn't reach it");
 
+  // ---- Delete all data in a shared notebook: asked first, then this phone leaves, and the swapping stops
+  await settings(C);
+  await tap(C, '[data-act="wipe"]');
+  ok(await C.isVisible("text=Leave the shared notebook?"), "Delete all data, shared: asks first about leaving");
+  await tap(C, '[data-act="pd-close"]');
+  ok(!!(await C.evaluate(() => S.sync)) && c.on, "…Cancel: still shared, nothing deleted");
+  await tap(C, '[data-act="wipe"]');
+  await tap(C, '[data-act="ask-ok"]');
+  ok(await C.isVisible("text=Delete without a backup"), "…Continue: then the usual backup question");
+  await C.click("text=Delete without a backup");
+  await C.waitForTimeout(300);
+  await C.click('#pop button:has-text("Delete")');
+  await C.waitForTimeout(300);
+  r = await C.evaluate(() => ({ sync: !!S.sync, n: S.txns.length, stops: /** @type {any} */ (window).STOPS }));
+  ok(
+    !r.sync && !r.n && r.stops.join() === "true" && !c.on,
+    "…deleted on this phone, which left: the shell stops and forgets the notebook"
+  );
+  ok((await A.evaluate(() => S.txns.length)) === 5, "the other phones keep theirs");
+
   // ---- leave
   await settings(B);
   await tap(B, '[data-act="book-leave"]');

@@ -1141,6 +1141,9 @@
     "rekeyQ": "{{name}} bu defterin kodunu değiştirdi. Eşitlemeye devam etmek için yeni QR kodunu tara.",
     "rekeyScan": "Yeni QR kodunu tara",
     "rekeyed": "Kod güncellendi. Yeniden eşitleniyor",
-    "notThis": "Bu başka bir defterin kodu."
+    "notThis": "Bu başka bir defterin kodu.",
+    "wipeQ": "Ortak defterden çıkılsın mı?",
+    "wipeBody": "Tüm verileri sil, defteri yalnızca bu telefonda siler ve bu telefon ortak defterden çıkar. Diğer telefonlarda defter olduğu gibi kalır.",
+    "wipeOk": "Devam"
   }
 }

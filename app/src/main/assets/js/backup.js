@@ -302,7 +302,10 @@ function saveBackup(then) {
 /* Delete all data: always offers a backup first, since even an existing one may miss the latest entries (Save backup /
    Delete without a backup). Save backup backs up now into the auto backup's folder when that's set up, else (or if that fails) saves a file; then the
    final Cancel | Delete. */
-function wipeAll() {
+function wipeAll(asked) {
+  /* a shared notebook (docs/specs/sync.md §7.4): deleting is for this phone only, which leaves it; the others keep it */
+  if (S.sync && S.sync.key && !asked)
+    return askDialog(T("book.wipeQ"), T("book.wipeBody"), T("book.wipeOk"), () => wipeAll(true));
   const had = hasBackup(),
     bs = backupStatus(),
     auto = S.settings.backup.on && bs && bs.usable;
@@ -360,6 +363,7 @@ function wipeNow() {
     backup: S.settings.backup,
   };
   if (S.settings.searchArch === true) keep.searchArch = true;
+  bookDrop();
   S = blank();
   Object.assign(S.settings, keep);
   recentSave([]); // the recent searches live in the shell, not in S

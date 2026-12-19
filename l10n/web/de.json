@@ -1141,6 +1141,9 @@
     "rekeyQ": "{{name}} hat den Code dieses Notizbuchs geändert. Scanne den neuen QR-Code, um weiter zu synchronisieren.",
     "rekeyScan": "Neuen QR-Code scannen",
     "rekeyed": "Code aktualisiert. Es wird wieder synchronisiert",
-    "notThis": "Das ist der Code eines anderen Notizbuchs."
+    "notThis": "Das ist der Code eines anderen Notizbuchs.",
+    "wipeQ": "Gemeinsames Notizbuch verlassen?",
+    "wipeBody": "„Alle Daten löschen“ löscht es nur auf diesem Handy, und dieses Handy verlässt das gemeinsame Notizbuch. Die anderen Handys behalten es, wie es ist.",
+    "wipeOk": "Weiter"
   }
 }

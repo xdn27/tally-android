@@ -1178,6 +1178,9 @@
     "rekeyQ": "{{name}} mudou o código deste caderno. Escaneie o novo QR para continuar sincronizando.",
     "rekeyScan": "Escanear o novo QR",
     "rekeyed": "Código atualizado. Sincronizando de novo",
-    "notThis": "Esse é o código de outro caderno."
+    "notThis": "Esse é o código de outro caderno.",
+    "wipeQ": "Sair do caderno compartilhado?",
+    "wipeBody": "Apagar todos os dados apaga só neste celular, e este celular sai do caderno compartilhado. Os outros celulares continuam com ele como está.",
+    "wipeOk": "Continuar"
   }
 }

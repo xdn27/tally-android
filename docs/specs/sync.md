@@ -399,5 +399,8 @@ Shell (Robolectric): `syncWrite` goes through the temporary file. `syncList` ski
 - Should a member's name sync to the others when it is renamed? (Proposed: yes, in its member file.)
 - Should the first version show a per-phone total ("Ibu spent this month …")? (Proposed: no. Filters → Written by is
   enough.)
-- Delete all data in a shared notebook: today it drops `S.sync` with everything else, so this phone simply stops
-  sharing and the others keep the notebook. Should it ask "Leave the shared notebook?" instead? (Proposed: yes.)
+- ~~Delete all data in a shared notebook~~ (2026-12-19, settled and built): it asks "Leave the shared notebook?"
+  first ("…deletes it on this phone only, and this phone leaves the shared notebook. The other phones keep it as it
+  is.", Cancel | Continue), then the usual backup questions. Deleting leaves the way Leave does (`bookDrop()`): the
+  shell stops swapping and forgets the notebook, its last state and the other phones. Before, the page dropped
+  `S.sync` while the shell went on handing the old state at every meeting.

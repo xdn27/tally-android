@@ -288,16 +288,23 @@ function bookAct(act, v) {
     );
   } else if (act === "book-leave")
     askDialog(T("book.leaveQ"), T("book.leaveBody"), T("book.leave"), () => {
-      const keyed = !!S.sync.key;
-      delete S.sync;
-      BOOK_SHOW = false;
-      BOOK_LAST = "";
-      BOOK_SEEN.clear();
-      BOOK_REKEY = "";
-      if (keyed && bookBridge()) Android.lanStop(true);
+      bookDrop();
       commit();
       snack(T("book.left"));
     });
+}
+/* this phone out of the shared notebook (Leave; Delete all data, backup.js): its copy stays a notebook of its own, and
+   the shell stops swapping and forgets the notebook, its last state and the other phones */
+function bookDrop() {
+  if (!S.sync) return;
+  const keyed = !!S.sync.key;
+  delete S.sync;
+  BOOK_SHOW = false;
+  BOOK_LAST = "";
+  BOOK_SEEN.clear();
+  BOOK_WAIT = [];
+  BOOK_REKEY = "";
+  if (keyed && bookBridge()) Android.lanStop(true);
 }
 /* a picked file for Join or Merge (BOOK_PICK): another phone's file, checked (bookIn) */
 function bookPicked(text) {

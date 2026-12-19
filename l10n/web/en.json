@@ -1141,6 +1141,9 @@
     "rekeyQ": "{{name}} changed this notebook’s code. Scan its new QR to keep syncing.",
     "rekeyScan": "Scan the new QR",
     "rekeyed": "Code updated. Syncing again",
-    "notThis": "That’s another notebook’s code."
+    "notThis": "That’s another notebook’s code.",
+    "wipeQ": "Leave the shared notebook?",
+    "wipeBody": "Delete all data deletes it on this phone only, and this phone leaves the shared notebook. The other phones keep it as it is.",
+    "wipeOk": "Continue"
   }
 }

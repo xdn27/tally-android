@@ -1104,6 +1104,9 @@
     "rekeyQ": "{{name}} mengganti kode buku ini. Pindai QR barunya agar tetap sinkron.",
     "rekeyScan": "Pindai QR baru",
     "rekeyed": "Kode diperbarui. Sinkron lagi",
-    "notThis": "Itu kode buku lain."
+    "notThis": "Itu kode buku lain.",
+    "wipeQ": "Keluar dari buku bersama?",
+    "wipeBody": "Hapus semua data hanya menghapus di ponsel ini, dan ponsel ini keluar dari buku bersama. Ponsel lain tetap menyimpannya seperti semula.",
+    "wipeOk": "Lanjutkan"
   }
 }

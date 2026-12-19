@@ -1178,6 +1178,9 @@
     "rekeyQ": "{{name}} a changé le code de ce carnet. Scannez son nouveau QR pour continuer à synchroniser.",
     "rekeyScan": "Scanner le nouveau QR",
     "rekeyed": "Code mis à jour. Synchronisation reprise",
-    "notThis": "C’est le code d’un autre carnet."
+    "notThis": "C’est le code d’un autre carnet.",
+    "wipeQ": "Quitter le carnet partagé ?",
+    "wipeBody": "Tout effacer ne l’efface que sur ce téléphone, et ce téléphone quitte le carnet partagé. Les autres téléphones le gardent tel quel.",
+    "wipeOk": "Continuer"
   }
 }
