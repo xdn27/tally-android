@@ -239,6 +239,38 @@ const ok = (c, m) => {
   await A.waitForTimeout(1800);
   ok(await A.evaluate(() => S.txns.some(t => t.id === "b2")), "…and is merged once it closes");
 
+  // ---- who wrote what (§7.3): the entry says so, and History filters by it
+  r = await A.evaluate(ibu => {
+    txSheet("b1");
+    const by = $("#tx-by") && $("#tx-by").textContent;
+    closeSheet();
+    txSheet("a1");
+    const mine = $("#tx-by") && $("#tx-by").textContent;
+    closeSheet();
+    V.screen = "history";
+    render();
+    filtersSheet();
+    const sec = [...document.querySelectorAll("#sheet .sec")].some(e => e.textContent === "Written by"),
+      chips = [...document.querySelectorAll('#sheet [data-k="by"]')].map(e => e.textContent.trim());
+    closeSheet();
+    HF = { ...histBlank(), by: ibu };
+    render();
+    const ids = histList()
+        .map(t => t.id)
+        .sort()
+        .join(),
+      chip = $("#app .hchips") && $("#app .hchips").textContent;
+    histClear();
+    render();
+    return { by, mine, sec, chips, ids, chip };
+  }, b.dev);
+  ok(r.by === "Written by Ibu" && r.mine === "Written by Ayah", "an opened entry says which phone wrote it");
+  ok(
+    r.sec && r.chips.join("|") === "✓Everyone|Ibu 2|Ayah 1",
+    "Filters → Written by: each phone, the one with most entries first, with its count"
+  );
+  ok(r.ids === "b1,b2" && r.chip.includes("Written by Ibu"), "…and picking Ibu lists only hers, with a chip saying so");
+
   // ---- phones that agree send nothing new
   await A.evaluate(() => Android.lanSync());
   await B.evaluate(() => Android.lanSync());
@@ -267,7 +299,7 @@ const ok = (c, m) => {
   );
   await settle(B);
   ok(!(await A.evaluate(() => S.txns.some(t => t.id === "b3"))), "Ayah's Tally closed: nothing reaches the page");
-  await A.evaluate(t => /** @type {any} */ ((window).INBOX = [t]), b.offer); // the meeting, in the shell
+  await A.evaluate(t => /** @type {any} */ (window.INBOX = [t]), b.offer); // the meeting, in the shell
   a.on = true;
   await A.evaluate(() => bookUp()); // Ayah opens Tally
   await settle(A);
@@ -313,11 +345,11 @@ const ok = (c, m) => {
     !(await B.isVisible("#book-off")) && !(await B.isVisible("#book-held")),
     "on Wi-Fi, and Tally free to run: nothing to say"
   );
-  await B.evaluate(() => /** @type {any} */ ((window).BATTERY = false));
+  await B.evaluate(() => /** @type {any} */ (window.BATTERY = false));
   await settings(B);
   ok(await B.isVisible("text=Sync while Tally is closed"), "battery-optimised: says it may hold the meetings back");
   ok(await B.isVisible('#book-held [data-act="rem-fix"][data-v="battery"]'), "…with Allow, to Android's battery popup");
-  await B.evaluate(() => /** @type {any} */ ((window).BATTERY = true));
+  await B.evaluate(() => /** @type {any} */ (window.BATTERY = true));
   await B.evaluate(() => /** @type {any} */ (window.WIFI = false));
   await settings(B);
   ok(await B.isVisible("text=Connect to Wi-Fi to sync."), "off Wi-Fi: says so");

@@ -1094,6 +1094,8 @@
     "cantReach": "{{name}} tidak terjangkau. Biarkan Tally terbuka di ponsel itu, di Wi-Fi yang sama dengan ponsel ini.",
     "tryAgain": "Coba lagi",
     "closed": "Sinkron saat Tally tertutup",
-    "closedWhy": "Setiap 15 menit ponsel-ponsel bertemu beberapa detik. Ponsel ini menahan Tally untuk menghemat baterai: izinkan Tally berjalan di latar belakang."
+    "closedWhy": "Setiap 15 menit ponsel-ponsel bertemu beberapa detik. Ponsel ini menahan Tally untuk menghemat baterai: izinkan Tally berjalan di latar belakang.",
+    "by": "Ditulis oleh {{name}}",
+    "bySec": "Ditulis oleh"
   }
 }

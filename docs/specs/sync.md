@@ -3,7 +3,7 @@
 Status: Draft (2026-12-19), for the maintainer's review. Built so far: the merge, the stamps and the fixes
 (`js/sync.js`, tests/e2e/68-sync.js); a test panel in Settings of test builds (`js/book.js`, 69); encryption (`js/bookfile.js`);
 the QR, drawn and scanned in the page (`js/vendor/`, 71); Settings → Shared notebook in every language (§7, `book.*`
-keys). A shared folder was built too, then replaced by the home Wi-Fi (§6, 2026-12-19). Still to come (§7.3, §7.4): "Written on" and the Written by filter in History, and removing a phone by changing the key. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+keys). A shared folder was built too, then replaced by the home Wi-Fi (§6, 2026-12-19). Still to come (§7.4): removing a phone by changing the key. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
 sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
 design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
 before work starts.
@@ -230,18 +230,6 @@ its file there: its whole shared state, sealed (§6.2). Only the way it travels 
 - A phone swaps even when nothing changed (that is how it learns the other's news), but merges and saves only what
   changed.
 
-### 6.5 Built (2026-12-19)
-
-`LanSync.java` (LanSyncTest: swaps over the loopback with real sockets, a hello, another notebook, frames too big or
-cut short), `js/bookfile.js` and `js/book.js` (tests/e2e/70: phones on a network kept in Node). On Android 17's emulator
-a stand-in phone on the host swapped with Tally through `adb forward`: a hello got Ayah's sealed state, another
-notebook's hello got nothing, and a sealed state from "Ibu (Wi-Fi)" was merged ("1 new entry from Ibu (Wi-Fi)"). Still
-to try: discovery between two real phones on a home router (two emulators can't see each other's mDNS). A Mi 9 on the
-home Wi-Fi joined the emulator's notebook through the laptop (socat to `adb forward`) and swapped both ways. The
-quarter-hour meeting, on the emulator with Tally in the background and a stand-in phone on the laptop: the alarm went
-at 14:30:00 to the second, the swap brought "Dari latar" into the inbox, the 14:45 alarm was set, and opening Tally
-merged it ("1 new entry from Ibu (latar)").
-
 ### 6.4 Meeting in the background
 
 With Tally open, a change goes at once. With it closed, phones still meet: at each quarter hour (:00, :15, :30, :45,
@@ -274,12 +262,6 @@ quarter-hour meeting, on the emulator with Tally in the background and a stand-i
 at 14:30:00 to the second, the swap brought "Dari latar" into the inbox, the 14:45 alarm was set, and opening Tally
 merged it ("1 new entry from Ibu (latar)").
 
-### 6.4 Later: meeting in the background
-
-Today both phones need Tally open. A next step: at each quarter hour (:00, :15, :30, :45), on Wi-Fi, each phone wakes
-for a minute through the exact alarms Tally already sets for reminders, and swaps with whoever is listening then. To be
-measured for battery on real phones first.
-
 ## 7 · Screens
 
 Settings gets a section **Shared notebook**, after Your data.
@@ -310,6 +292,9 @@ Settings gets a section **Shared notebook**, after Your data.
   case, as docs/decisions.md 2026-11-07 asks). If §5.2 brought something back: "Kept Cash: Ibu's phone wrote in it".
 - History: an opened entry shows "Written on Ibu's phone" (from `ver[…][1]`). Filters get **Written by** while the
   notebook has two members or more. The row itself stays as it is (docs/design.md §12: short texts).
+  (2026-12-19, built) "Written by Ibu", quietly under the entry's buttons (spending, income and transfers). The
+  filter is a row of the Filters sheet, last, each phone with its count, the one with most entries first; picked, it
+  is a chip "Written by Ibu" like the others. An entry made before the notebook was shared is the sharing phone's.
 - Settings → Shared notebook lists the members, each with the time of its last change, then "Sync now".
 - Off Wi-Fi, Settings says "Connect to Wi-Fi to sync". The notebook keeps working on this phone in the meantime, and
   what was written meanwhile goes out at the next swap.

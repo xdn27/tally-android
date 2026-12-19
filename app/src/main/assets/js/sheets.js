@@ -317,7 +317,11 @@ function txSheet(id, type, catId, draft) {
     TH(id ? "common.saveChanges" : "common.save") +
     "</button>";
   if (id)
-    h += '<div class="gap"></div><button class="btn danger" data-act="tx-del">' + TH("common.delete") + "</button>";
+    h +=
+      '<div class="gap"></div><button class="btn danger" data-act="tx-del">' +
+      TH("common.delete") +
+      "</button>" +
+      bookByLine(t);
   openSheet(T(id ? (inc ? "entry.editIn" : "entry.editOut") : inc ? "entry.newIn" : "entry.newOut"), h);
   if (d) $("#f-amt").value = d.amt; // as it was shown (grouped the phone's way, or a sum like 12+3)
   txPreview();
@@ -832,7 +836,11 @@ function trSheet(id, draft) {
     TH(id ? "common.saveChanges" : "transfer.ok") +
     "</button>";
   if (id)
-    h += '<div class="gap"></div><button class="btn danger" data-act="tr-del">' + TH("common.delete") + "</button>";
+    h +=
+      '<div class="gap"></div><button class="btn danger" data-act="tr-del">' +
+      TH("common.delete") +
+      "</button>" +
+      bookByLine(entry(id));
   openSheet(T(id ? "transfer.edit" : "transfer.title"), h);
   if (d) {
     $("#f-amt").value = d.amt; // as they were shown (grouped the phone's way, or a sum like 12+3)

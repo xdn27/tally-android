@@ -1168,6 +1168,8 @@
     "cantReach": "Impossible de joindre {{name}}. Gardez Tally ouvert dessus, sur le même Wi-Fi que ce téléphone.",
     "tryAgain": "Réessayer",
     "closed": "Synchroniser quand Tally est fermé",
-    "closedWhy": "Toutes les 15 minutes, les téléphones se retrouvent quelques secondes. Ce téléphone freine Tally pour économiser la batterie : laissez-le fonctionner en arrière-plan."
+    "closedWhy": "Toutes les 15 minutes, les téléphones se retrouvent quelques secondes. Ce téléphone freine Tally pour économiser la batterie : laissez-le fonctionner en arrière-plan.",
+    "by": "Écrit par {{name}}",
+    "bySec": "Écrit par"
   }
 }

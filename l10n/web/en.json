@@ -1131,6 +1131,8 @@
     "cantReach": "Can’t reach {{name}}. Keep Tally open on it, on the same Wi-Fi as this phone.",
     "tryAgain": "Try again",
     "closed": "Sync while Tally is closed",
-    "closedWhy": "Every 15 minutes the phones meet for a few seconds. This phone holds Tally back to save battery: let it run in the background."
+    "closedWhy": "Every 15 minutes the phones meet for a few seconds. This phone holds Tally back to save battery: let it run in the background.",
+    "by": "Written by {{name}}",
+    "bySec": "Written by"
   }
 }

@@ -1094,6 +1094,8 @@
     "cantReach": "无法连接{{name}}。请在那部手机上打开 Tally，并与这部手机连接同一 Wi-Fi。",
     "tryAgain": "重试",
     "closed": "Tally 关闭时也同步",
-    "closedWhy": "手机每 15 分钟碰面几秒钟。这部手机为省电限制了 Tally：请允许它在后台运行。"
+    "closedWhy": "手机每 15 分钟碰面几秒钟。这部手机为省电限制了 Tally：请允许它在后台运行。",
+    "by": "由{{name}}记录",
+    "bySec": "记录人"
   }
 }

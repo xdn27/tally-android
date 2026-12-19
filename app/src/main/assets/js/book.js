@@ -21,6 +21,21 @@ let BOOK_PICK = null;
 
 /* a phone's name, as the notebook knows it */
 const bookWho = (y, d) => (y.members[d] && y.members[d].name) || T("book.phone");
+/* the phone that first wrote entry t (spec §7.3), once the notebook has two phones or more; else "" */
+function bookBy(t) {
+  const y = S.sync,
+    v = y && Object.keys(y.members).length > 1 && y.ver["txns:" + t.id];
+  return v ? v[1] : "";
+}
+/* an opened entry's "Written by Ibu", under its buttons */
+function bookByLine(t) {
+  const by = t && bookBy(t);
+  return by
+    ? '<p class="muted small" id="tx-by" style="text-align:center;margin:12px 0 0">' +
+        TH("book.by", { name: bookWho(S.sync, by) }) +
+        "</p>"
+    : "";
+}
 /* Puts a merge's result in place (bookMerge): an Undo still on screen goes first, since its copy of the lists is from
    before and would take the other phones' entries out again (spec §5.6); then saves and says what came. */
 function bookApply(r) {

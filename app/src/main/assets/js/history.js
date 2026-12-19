@@ -12,7 +12,7 @@
  * account only on its own (a transfer's charge is its From account's). Last, the Archived screen (`archiveView()`,
  * `archOpen()`, `archBack()`): the archived entries, reached from the Filters row's archive button.
  */
-const histBlank = () => ({ acc: "", kind: "", cat: "", who: "", from: "", to: "", q: "", pay: "", amt: "" });
+const histBlank = () => ({ acc: "", kind: "", cat: "", who: "", from: "", to: "", q: "", pay: "", amt: "", by: "" });
 let HF = histBlank();
 /* the kinds of money movement, in the order they are offered; a fee (feeOf) takes its entry's kind (histKind) */
 const HIST_KINDS = /** @type {[string, (t: any) => boolean][]} */ ([
@@ -105,6 +105,7 @@ function histOwn(t, f, skip) {
   if (f.q && !srEntryHit(t, srTermsOf(f.q), false)) return false;
   if (f.pay && !srPayHit(t, f.pay)) return false;
   if (f.amt && !srAmtHit(t, f.amt)) return false;
+  if (f.by && bookBy(t) !== f.by) return false;
   if (skip === "sub") return true;
   if (f.cat && t.cat !== f.cat) return false;
   if (f.who && !(t.loan && loan(t.loan) && loanWho(loan(t.loan)) === f.who)) return false;
@@ -303,7 +304,7 @@ function histGone(id) {
 /* the filters that are set and shown as chips and counted: with an account picked, a transfer side that is that account
    is implied by the other side (the sheet shows it locked), so it is neither */
 const histSet = () =>
-  ["acc", "kind", "cat", "who", "from", "to", "pay", "amt"].filter(
+  ["acc", "kind", "cat", "who", "from", "to", "pay", "amt", "by"].filter(
     k => HF[k] && !((k === "from" || k === "to") && HF.acc && HF[k] === HF.acc && HF.from && HF.to)
   );
 const histCount = () => histSet().length;
@@ -454,6 +455,16 @@ function hfBody() {
     const a = d.acc && acc(d.acc);
     if (a) h += '<div class="hfhint">' + TH("history.oneSide", { account: { html: accTag(a) } }) + "</div>";
   }
+  /* a shared notebook's phones (docs/specs/sync.md §7.3): who first wrote each entry, once there are two or more */
+  const y = S.sync;
+  if (y && Object.keys(y.members).length > 1) {
+    const phones = hfTally(hfRows({ ...d, by: "" }), bookBy);
+    if (d.by && !phones.some(p => p[0] === d.by)) phones.push([d.by, 0]);
+    h += '<div class="sec">' + TH("book.bySec") + '</div><div class="hfrow">';
+    h += hfChip("hfs-sub", "", !d.by, hfName(T("history.everyone")), null, { k: "by" });
+    phones.forEach(([dev, n]) => (h += hfChip("hfs-sub", dev, d.by === dev, hfName(bookWho(y, dev)), n, { k: "by" })));
+    h += "</div>";
+  }
   return h;
 }
 function hfFoot() {
@@ -582,6 +593,10 @@ function histChips() {
   if (HF.amt) {
     const n = srAmtLabel(HF.amt);
     h.push(histChip("amt", plain(n), n));
+  }
+  if (HF.by && S.sync) {
+    const n = T("book.by", { name: bookWho(S.sync, HF.by) });
+    h.push(histChip("by", plain(n), n));
   }
   return h.join("");
 }

@@ -1168,6 +1168,8 @@
     "cantReach": "Não foi possível alcançar {{name}}. Mantenha o Tally aberto nele, no mesmo Wi-Fi deste celular.",
     "tryAgain": "Tentar de novo",
     "closed": "Sincronizar com o Tally fechado",
-    "closedWhy": "A cada 15 minutos os celulares se encontram por alguns segundos. Este celular segura o Tally para economizar bateria: deixe-o funcionar em segundo plano."
+    "closedWhy": "A cada 15 minutos os celulares se encontram por alguns segundos. Este celular segura o Tally para economizar bateria: deixe-o funcionar em segundo plano.",
+    "by": "Escrito por {{name}}",
+    "bySec": "Escrito por"
   }
 }

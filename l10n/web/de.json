@@ -1131,6 +1131,8 @@
     "cantReach": "{{name}} ist nicht erreichbar. Lass Tally dort offen, im selben WLAN wie dieses Handy.",
     "tryAgain": "Erneut versuchen",
     "closed": "Synchronisieren, wenn Tally geschlossen ist",
-    "closedWhy": "Alle 15 Minuten treffen sich die Handys für ein paar Sekunden. Dieses Handy bremst Tally, um Akku zu sparen: Erlaube Tally, im Hintergrund zu laufen."
+    "closedWhy": "Alle 15 Minuten treffen sich die Handys für ein paar Sekunden. Dieses Handy bremst Tally, um Akku zu sparen: Erlaube Tally, im Hintergrund zu laufen.",
+    "by": "Geschrieben von {{name}}",
+    "bySec": "Geschrieben von"
   }
 }

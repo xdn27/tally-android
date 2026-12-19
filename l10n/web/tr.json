@@ -1131,6 +1131,8 @@
     "cantReach": "{{name}} cihazına ulaşılamıyor. Tally'yi orada, bu telefonla aynı Wi-Fi'da açık tut.",
     "tryAgain": "Tekrar dene",
     "closed": "Tally kapalıyken eşitle",
-    "closedWhy": "Telefonlar her 15 dakikada bir birkaç saniyeliğine buluşur. Bu telefon pil tasarrufu için Tally'yi kısıtlıyor: arka planda çalışmasına izin ver."
+    "closedWhy": "Telefonlar her 15 dakikada bir birkaç saniyeliğine buluşur. Bu telefon pil tasarrufu için Tally'yi kısıtlıyor: arka planda çalışmasına izin ver.",
+    "by": "Yazan: {{name}}",
+    "bySec": "Yazan"
   }
 }
