@@ -293,7 +293,9 @@ folder that can't be reached shows its message and Pick the folder again in plac
 - **Check on WebView 87:** `getUserMedia` on `appassets.androidplatform.net`, and whether the page's CSP
   (`default-src 'none'`) allows a `MediaStream` in `srcObject`. If not, add `media-src 'self' blob: mediastream:`.
   (2026-12-19: in Chromium the CSP as it stands lets it through: tests/e2e/71 scans a QR from a fake camera with no
-  CSP report. Still to check on a phone's WebView.)
+  CSP report. Then on Android 17's emulator (API 37, its own WebView): Android's camera prompt came, and the page got
+the camera's 480×640 picture with the CSP as it stands. Picking the folder (Documents/TallyShared), writing both files
+sealed, and reading and merging another phone's file there worked too. Still to try: two real phones and a real scan.)
 - README's permission table gets a Camera row: "only to scan a shared notebook's QR, when you join one".
 
 ## 9 · Which sync apps work
