@@ -107,6 +107,12 @@ async function bookUp() {
     return;
   }
   BOOK_LAST = ""; // handed again: the shell may have started afresh
+  /* what came while Tally was closed, at a quarter hour's meeting (§6.4) */
+  let inbox = [];
+  try {
+    inbox = JSON.parse((Android.lanInbox && Android.lanInbox()) || "[]");
+  } catch (e) {}
+  for (const t of Array.isArray(inbox) ? inbox : []) if (typeof t === "string") await onLanGot(t);
   await bookWriteNow();
   Android.lanSync();
 }

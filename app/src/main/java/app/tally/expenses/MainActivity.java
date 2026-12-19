@@ -1348,6 +1348,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String lanStatus() { return lan().status(); }
 
+        /** The states that came while Tally was closed (LanSync's inbox), as a JSON array, taken. */
+        @JavascriptInterface
+        public String lanInbox() { return lan().take(); }
+
         /** Opens Android's folder picker for the daily backup; the answer comes back through window.tallyFolder. */
         @JavascriptInterface
         public void pickBackupFolder() {

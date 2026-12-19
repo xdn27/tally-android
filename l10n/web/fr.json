@@ -1127,7 +1127,7 @@
     "share": "Partager ce carnet",
     "join": "Rejoindre un carnet partagé",
     "shareT": "Partager ce carnet",
-    "shareBody": "Les téléphones sur le même Wi-Fi l’échangent d’eux-mêmes tant que Tally est ouvert. Toute personne qui a le QR de ce carnet peut le lire et le modifier.",
+    "shareBody": "Les téléphones sur le même Wi-Fi l’échangent d’eux-mêmes : aussitôt quand Tally est ouvert, et toutes les 15 minutes quand il est fermé. Toute personne qui a le QR de ce carnet peut le lire et le modifier.",
     "phoneName": "Nom de ce téléphone",
     "phone": "Téléphone",
     "phones": "Téléphones",
@@ -1166,6 +1166,8 @@
     "noWifi": "Connectez-vous au Wi-Fi pour synchroniser. Votre carnet fonctionne toujours sur ce téléphone.",
     "connecting": "Connexion à {{name}}… Gardez Tally ouvert sur les deux téléphones, sur le même Wi-Fi.",
     "cantReach": "Impossible de joindre {{name}}. Gardez Tally ouvert dessus, sur le même Wi-Fi que ce téléphone.",
-    "tryAgain": "Réessayer"
+    "tryAgain": "Réessayer",
+    "closed": "Synchroniser quand Tally est fermé",
+    "closedWhy": "Toutes les 15 minutes, les téléphones se retrouvent quelques secondes. Ce téléphone freine Tally pour économiser la batterie : laissez-le fonctionner en arrière-plan."
   }
 }

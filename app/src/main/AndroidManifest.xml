@@ -62,6 +62,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".BackupReceiver" android:exported="false" />
+        <receiver android:name=".LanAlarm" android:exported="false" />
         <receiver
             android:name=".TallyWidget"
             android:exported="true"

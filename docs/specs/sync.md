@@ -236,7 +236,43 @@ its file there: its whole shared state, sealed (§6.2). Only the way it travels 
 cut short), `js/bookfile.js` and `js/book.js` (tests/e2e/70: phones on a network kept in Node). On Android 17's emulator
 a stand-in phone on the host swapped with Tally through `adb forward`: a hello got Ayah's sealed state, another
 notebook's hello got nothing, and a sealed state from "Ibu (Wi-Fi)" was merged ("1 new entry from Ibu (Wi-Fi)"). Still
-to try: discovery between two real phones on a home router (two emulators can't see each other's mDNS).
+to try: discovery between two real phones on a home router (two emulators can't see each other's mDNS). A Mi 9 on the
+home Wi-Fi joined the emulator's notebook through the laptop (socat to `adb forward`) and swapped both ways. The
+quarter-hour meeting, on the emulator with Tally in the background and a stand-in phone on the laptop: the alarm went
+at 14:30:00 to the second, the swap brought "Dari latar" into the inbox, the 14:45 alarm was set, and opening Tally
+merged it ("1 new entry from Ibu (latar)").
+
+### 6.4 Meeting in the background
+
+With Tally open, a change goes at once. With it closed, phones still meet: at each quarter hour (:00, :15, :30, :45,
+the same instant everywhere) every phone of a notebook wakes on an exact alarm (`LanAlarm`, the alarms reminders use)
+and, on Wi-Fi, listens, announces and tries the phones it knows for 8 seconds (`LanSync.meet`), each at most once a
+meeting. Phones' clocks agree to about a second, so their 8 seconds overlap; a phone with Tally open listens anyway.
+
+- **What it hands**: its last sealed state, which the page gives the shell after every change and which is kept in a
+  file, so a meeting in a fresh process has it. The shell still opens nothing.
+- **What comes**: kept in an inbox, the latest state per phone, in place of that phone's earlier one. The page takes it
+  as Tally opens (`bookUp`) and merges it then, with the usual "1 new entry from Ibu". So Ibu's entry reaches Ayah's
+  phone while both are in pockets, and shows when he opens Tally, even with her phone gone.
+- **Not passed on**: a closed phone hands only its own state. With three phones, Ibu's change reaches Kakak through
+  Ayah only after Ayah opens Tally (or straight from Ibu at the next meeting).
+- **Held back**: a battery-optimised Tally may have its alarm delayed and its network cut while the phone sleeps
+  (Doze), and an alarm that isn't exact misses the others' 8 seconds. Settings → Shared notebook then shows "Sync while
+  Tally is closed" with Allow (Android's battery popup, the one reminders use). Allowing it also allows exact alarms.
+- **Cost**: 8 seconds of Wi-Fi in 15 minutes, on a phone that is on Wi-Fi with a shared notebook, and nothing else.
+- Re-armed after a reboot, an app update or a clock change (`BootReceiver`); cancelled by Leave.
+
+### 6.5 Built (2026-12-19)
+
+`LanSync.java` (LanSyncTest: swaps over the loopback with real sockets, a hello, another notebook, frames too big or
+cut short), `js/bookfile.js` and `js/book.js` (tests/e2e/70: phones on a network kept in Node). On Android 17's emulator
+a stand-in phone on the host swapped with Tally through `adb forward`: a hello got Ayah's sealed state, another
+notebook's hello got nothing, and a sealed state from "Ibu (Wi-Fi)" was merged ("1 new entry from Ibu (Wi-Fi)"). Still
+to try: discovery between two real phones on a home router (two emulators can't see each other's mDNS). A Mi 9 on the
+home Wi-Fi joined the emulator's notebook through the laptop (socat to `adb forward`) and swapped both ways. The
+quarter-hour meeting, on the emulator with Tally in the background and a stand-in phone on the laptop: the alarm went
+at 14:30:00 to the second, the swap brought "Dari latar" into the inbox, the 14:45 alarm was set, and opening Tally
+merged it ("1 new entry from Ibu (latar)").
 
 ### 6.4 Later: meeting in the background
 

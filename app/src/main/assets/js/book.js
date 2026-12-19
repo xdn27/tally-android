@@ -68,6 +68,8 @@ function bookHtml() {
     );
   if (!y.key) return ""; // a notebook shared by hand: the test panel's
   const off = !bookNet().wifi,
+    h = reminderHealth(),
+    held = !!h && h.battery === false, // the phone may hold the quarter-hour meetings (§6.4) while Tally is closed
     phones = Object.keys(y.members)
       .sort((p, q) => (p === y.dev ? -1 : q === y.dev ? 1 : bookWho(y, p).localeCompare(bookWho(y, q))))
       .map(
@@ -89,6 +91,15 @@ function bookHtml() {
     "</div>" +
     '<div class="gap"></div>' +
     (off ? '<p class="small" style="margin:0 4px 12px" id="book-off">' + TH("book.noWifi") + "</p>" : "") +
+    (held
+      ? '<div class="setrow" id="book-held"><span class="mid"><div>' +
+        TH("book.closed") +
+        '</div><div class="s">' +
+        TH("book.closedWhy") +
+        '</div></span><button class="btn tonal" data-act="rem-fix" data-v="battery">' +
+        TH("perms.allow") +
+        '</button></div><div class="gap"></div>'
+      : "") +
     (BOOK_SHOW
       ? '<div class="card" id="book-add"><h3>' +
         TH("book.add") +

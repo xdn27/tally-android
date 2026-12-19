@@ -1055,7 +1055,7 @@
     "share": "Bagikan buku ini",
     "join": "Gabung ke buku bersama",
     "shareT": "Bagikan buku ini",
-    "shareBody": "Ponsel di Wi-Fi yang sama saling bertukar catatan sendiri saat Tally dibuka. Siapa pun yang punya QR buku ini bisa membaca dan mengubahnya.",
+    "shareBody": "Ponsel di Wi-Fi yang sama saling bertukar catatan sendiri: langsung saat Tally dibuka, dan setiap 15 menit saat tertutup. Siapa pun yang punya QR buku ini bisa membaca dan mengubahnya.",
     "phoneName": "Nama ponsel ini",
     "phone": "Ponsel",
     "phones": "Ponsel",
@@ -1092,6 +1092,8 @@
     "noWifi": "Sambungkan ke Wi-Fi untuk sinkron. Bukumu tetap bisa dipakai di ponsel ini.",
     "connecting": "Menghubungkan ke {{name}}… Biarkan Tally terbuka di kedua ponsel, di Wi-Fi yang sama.",
     "cantReach": "{{name}} tidak terjangkau. Biarkan Tally terbuka di ponsel itu, di Wi-Fi yang sama dengan ponsel ini.",
-    "tryAgain": "Coba lagi"
+    "tryAgain": "Coba lagi",
+    "closed": "Sinkron saat Tally tertutup",
+    "closedWhy": "Setiap 15 menit ponsel-ponsel bertemu beberapa detik. Ponsel ini menahan Tally untuk menghemat baterai: izinkan Tally berjalan di latar belakang."
   }
 }

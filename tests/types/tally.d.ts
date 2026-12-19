@@ -29,6 +29,7 @@ interface TallyBridge {
   lanReach(host: string, port: number): void;
   lanStart(tag: string, dev: string, book: string): void;
   lanStatus(): string;
+  lanInbox?(): string;
   lanStop(forget: boolean): void;
   lanSync(): void;
   phoneName?(): string;

@@ -1127,7 +1127,7 @@
     "share": "Compartir este cuaderno",
     "join": "Unirse a un cuaderno compartido",
     "shareT": "Compartir este cuaderno",
-    "shareBody": "Los teléfonos en la misma red Wi-Fi lo intercambian solos mientras Tally está abierto. Quien tenga el QR de este cuaderno podrá verlo y cambiarlo.",
+    "shareBody": "Los teléfonos en la misma red Wi-Fi lo intercambian solos: al instante con Tally abierto, y cada 15 minutos con Tally cerrado. Quien tenga el QR de este cuaderno podrá verlo y cambiarlo.",
     "phoneName": "Nombre de este teléfono",
     "phone": "Teléfono",
     "phones": "Teléfonos",
@@ -1166,6 +1166,8 @@
     "noWifi": "Conéctate a una red Wi-Fi para sincronizar. Tu cuaderno sigue funcionando en este teléfono.",
     "connecting": "Conectando con {{name}}… Mantén Tally abierto en ambos teléfonos, en la misma red Wi-Fi.",
     "cantReach": "No se puede llegar a {{name}}. Mantén Tally abierto allí, en la misma red Wi-Fi que este teléfono.",
-    "tryAgain": "Reintentar"
+    "tryAgain": "Reintentar",
+    "closed": "Sincronizar con Tally cerrado",
+    "closedWhy": "Cada 15 minutos los teléfonos se encuentran unos segundos. Este teléfono frena a Tally para ahorrar batería: deja que funcione en segundo plano."
   }
 }

@@ -10,12 +10,16 @@ import android.net.NetworkCapabilities;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -39,14 +43,19 @@ import java.util.regex.Pattern;
  * other phones the same way, and swaps with each: the phone that connects sends its state, the other answers with its
  * own. The shell never reads inside a state beyond the notebook's id: the page opens, checks and merges it.
  *
- * Only while Tally is in front (resume/pause) with a shared notebook (start/stop from the page). The addresses other
- * phones were last reached at are kept, since many routers pass mDNS badly.
+ * While Tally is in front (resume/pause) with a shared notebook (start/stop from the page), and for a few seconds at
+ * each quarter hour (meet, from LanAlarm) when it isn't, §6.4: every phone wakes then, so phones whose Tally is closed
+ * still swap. A state that comes while Tally isn't in front waits in an inbox (the latest per phone) for the page to
+ * take; the notebook, this phone's id and its last sealed state are kept in files for a meeting in a fresh process.
+ * The addresses other phones were last reached at are kept too, since many routers pass mDNS badly.
  */
 final class LanSync {
     static final String TYPE = "_tally._tcp.";
     static final int PORT = 53340;
     /** A state bigger than this, or a swap slower than TIMEOUT, ends the connection. */
     static final int MAX = 16 << 20, TIMEOUT = 10_000, CONNECT = 4_000;
+    /** How long a meeting lasts, and how many times in it this phone tries the phones it knows. */
+    static final int MEET = 8_000, MEET_TRIES = 3;
     private static final String PREFS = "tally_lan";
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9]{1,32}"), TAG = Pattern.compile("[A-Za-z0-9_-]{12}");
 
@@ -56,7 +65,7 @@ final class LanSync {
     private static LanSync one;
 
     static synchronized LanSync get(Context ctx, Sink sink) {
-        if (one == null) one = new LanSync(ctx.getApplicationContext());
+        if (one == null) one = new LanSync(ctx.getApplicationContext(), "");
         if (sink != null) one.sink = sink;
         return one;
     }
@@ -64,7 +73,11 @@ final class LanSync {
     private final Context ctx;
     private volatile Sink sink;
     private volatile String tag, dev, book, offer;
-    private volatile boolean front;
+    private volatile boolean front, meeting;
+    /** Tests: on Wi-Fi whatever the emulated phone says. */
+    volatile boolean assumeWifi;
+    private final String name;
+    private final File dir;
     private ServerSocket server;
     private NsdManager nsd;
     private NsdManager.RegistrationListener reg;
@@ -75,18 +88,30 @@ final class LanSync {
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     /** device id → where it was last reached */
     private final Map<String, InetSocketAddress> peers = new ConcurrentHashMap<>();
+    /** The addresses swapped with in this meeting: not tried again in it. */
+    private final java.util.Set<InetSocketAddress> met = ConcurrentHashMap.newKeySet();
 
-    LanSync(Context ctx) {
+    /** name: "" for the app; tests run two phones in one process, each with its own. */
+    LanSync(Context ctx, String name) {
         this.ctx = ctx;
+        this.name = name;
+        dir = new File(ctx.getFilesDir(), "lan" + name);
         SharedPreferences p = prefs();
         for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
             if (!e.getKey().startsWith("peer.")) continue;
             InetSocketAddress a = parse(String.valueOf(e.getValue()));
             if (a != null) peers.put(e.getKey().substring(5), a);
         }
+        String t = p.getString("tag", null), d = p.getString("dev", null), b = p.getString("book", null);
+        if (t != null && TAG.matcher(t).matches() && d != null && ID.matcher(d).matches() && b != null
+                && ID.matcher(b).matches()) {
+            tag = t;
+            dev = d;
+            book = b;
+        }
     }
 
-    private SharedPreferences prefs() { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+    private SharedPreferences prefs() { return ctx.getSharedPreferences(PREFS + name, Context.MODE_PRIVATE); }
 
     /* ---------- what the page says ---------- */
 
@@ -102,7 +127,10 @@ final class LanSync {
             this.dev = dev;
             this.book = book;
             offer = null;
+            clearFiles();
+            prefs().edit().putString("tag", tag).putString("dev", dev).putString("book", book).apply();
         }
+        if (name.isEmpty()) LanAlarm.schedule(ctx, true);
         if (front) up();
     }
 
@@ -110,26 +138,50 @@ final class LanSync {
     synchronized void stop(boolean forget) {
         down();
         tag = dev = book = offer = null;
+        clearFiles();
+        prefs().edit().remove("tag").remove("dev").remove("book").apply();
+        if (name.isEmpty()) LanAlarm.schedule(ctx, false);
         if (forget) forgetPeers();
     }
 
-    /** This phone's sealed state, as the page last made it: what it sends and answers with. */
+    /** True while this phone syncs a notebook (LanAlarm: whether to meet). */
+    boolean shared() { return book != null; }
+
+    /** This phone's sealed state, as the page last made it: what it sends and answers with, kept for meetings. */
     void offer(String text) {
-        if (text != null && text.length() <= MAX) offer = text;
+        if (text == null || text.length() > MAX || book == null) return;
+        offer = text;
+        pool.execute(() -> {
+            if (text.equals(offer)) put("offer", text);
+        });
     }
 
-    /** Swaps with every phone known (after a change, every minute, Sync now). */
+    /** The states that came while Tally wasn't in front, as a JSON array, taken: the page merges them. */
+    synchronized String take() {
+        JSONArray a = new JSONArray();
+        File[] in = dir.listFiles((d, n) -> n.startsWith("in-"));
+        if (in != null) for (File f : in) {
+            String t = get(f);
+            if (t != null && book != null && accept(t, book) != null) a.put(t);
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+        return a.toString();
+    }
+
+    /** Swaps with every phone known (after a change, every minute, Sync now, in a meeting). */
     void syncAll() {
-        if (!front || book == null) return;
+        if (!(front || meeting) || book == null) return;
         for (Map.Entry<String, InetSocketAddress> e : peers.entrySet()) {
             InetSocketAddress a = e.getValue();
+            if (!front && met.contains(a)) continue;
             pool.execute(() -> swap(a));
         }
     }
 
     /** Swaps with one address (the QR's, when joining). */
     void reach(String host, int port) {
-        if (!front || book == null || host == null || port <= 0 || port > 65535) return;
+        if (!(front || meeting) || book == null || host == null || port <= 0 || port > 65535) return;
         InetSocketAddress a = new InetSocketAddress(host, port);
         pool.execute(() -> swap(a));
     }
@@ -157,7 +209,41 @@ final class LanSync {
 
     synchronized void pause() {
         front = false;
-        down();
+        if (!meeting) down();
+    }
+
+    /* ---------- a quarter hour's meeting (LanAlarm) ---------- */
+
+    /**
+     * Listens, announces and tries the phones it knows a few times for MEET ms, then stops (unless Tally came to the
+     * front meanwhile); done runs after. Nothing on a phone off Wi-Fi, or with no state of its own yet.
+     */
+    void meet(Runnable done) {
+        synchronized (this) {
+            if (book == null || mine() == null || !(assumeWifi || localIp() != null) || meeting) {
+                done.run();
+                return;
+            }
+            meeting = true;
+            met.clear();
+            up();
+        }
+        new Thread(() -> {
+            try {
+                for (int i = 1; i < MEET_TRIES; i++) {
+                    Thread.sleep(MEET / MEET_TRIES);
+                    syncAll();
+                }
+                Thread.sleep(MEET / MEET_TRIES);
+            } catch (InterruptedException ignored) {
+            } finally {
+                synchronized (LanSync.this) {
+                    meeting = false;
+                    if (!front) down();
+                }
+                done.run();
+            }
+        }, "tally-lan-meet").start();
     }
 
     /* ---------- listening and announcing ---------- */
@@ -293,7 +379,7 @@ final class LanSync {
     void swap(InetSocketAddress a) {
         String b = book;
         if (b == null) return;
-        String mine = offer;
+        String mine = mine();
         try (Socket s = new Socket()) {
             s.connect(a, CONNECT);
             s.setSoTimeout(TIMEOUT);
@@ -302,8 +388,8 @@ final class LanSync {
             String from = accept(back, b);
             if (from != null) {
                 remember(from, a);
-                Sink k = sink;
-                if (k != null) k.got(back);
+                if (meeting) met.add(a);
+                got(back, from);
             }
         } catch (IOException | RuntimeException ignored) {
             // not there (any more): left for discovery to find again
@@ -317,13 +403,65 @@ final class LanSync {
             String b = book;
             String in = read(s.getInputStream());
             if (b == null || !sameBook(in, b)) return;
-            if (accept(in, b) != null) {
-                Sink k = sink;
-                if (k != null) k.got(in);
-            }
-            String mine = offer;
+            String from = accept(in, b);
+            if (from != null) got(in, from);
+            String mine = mine();
             if (mine != null) write(s.getOutputStream(), mine);
         } catch (IOException | RuntimeException ignored) { }
+    }
+
+    /** A state that came: to the page while Tally is in front, else to the inbox, in place of that phone's last. */
+    private void got(String text, String from) {
+        Sink k = sink;
+        if (front && k != null) k.got(text);
+        else put("in-" + from, text);
+    }
+
+    /** This phone's state: as handed, else as kept (a meeting in a fresh process). */
+    private String mine() {
+        String m = offer;
+        if (m == null && book != null) {
+            m = get(new File(dir, "offer"));
+            if (m != null && dev != null && dev.equals(accept(m, book))) offer = m;
+            else m = null;
+        }
+        return m;
+    }
+
+    /* ---------- files ---------- */
+
+    private synchronized void put(String file, String text) {
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        File f = new File(dir, file), tmp = new File(dir, file + ".tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) {
+            o.write(text.getBytes(StandardCharsets.UTF_8));
+            o.getFD().sync();
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return;
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(f);
+    }
+
+    private static String get(File f) {
+        if (!f.isFile() || f.length() > MAX) return null;
+        try (FileInputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] chunk = new byte[1 << 16];
+            for (int r; (r = in.read(chunk)) > 0; ) buf.write(chunk, 0, r);
+            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private synchronized void clearFiles() {
+        File[] all = dir.listFiles();
+        //noinspection ResultOfMethodCallIgnored
+        if (all != null) for (File f : all) f.delete();
     }
 
     static String hello(String book) {

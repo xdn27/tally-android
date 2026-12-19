@@ -1091,7 +1091,7 @@
     "share": "Dieses Notizbuch teilen",
     "join": "Geteiltem Notizbuch beitreten",
     "shareT": "Dieses Notizbuch teilen",
-    "shareBody": "Handys im selben WLAN tauschen es von selbst aus, solange Tally offen ist. Wer den QR-Code dieses Notizbuchs hat, kann es lesen und ändern.",
+    "shareBody": "Handys im selben WLAN tauschen es von selbst aus: sofort, solange Tally offen ist, und alle 15 Minuten, wenn es geschlossen ist. Wer den QR-Code dieses Notizbuchs hat, kann es lesen und ändern.",
     "phoneName": "Name dieses Handys",
     "phone": "Handy",
     "phones": "Handys",
@@ -1129,6 +1129,8 @@
     "noWifi": "Verbinde dich mit einem WLAN, um zu synchronisieren. Dein Notizbuch funktioniert auf diesem Handy weiter.",
     "connecting": "Verbindung mit {{name}} … Lass Tally auf beiden Handys offen, im selben WLAN.",
     "cantReach": "{{name}} ist nicht erreichbar. Lass Tally dort offen, im selben WLAN wie dieses Handy.",
-    "tryAgain": "Erneut versuchen"
+    "tryAgain": "Erneut versuchen",
+    "closed": "Synchronisieren, wenn Tally geschlossen ist",
+    "closedWhy": "Alle 15 Minuten treffen sich die Handys für ein paar Sekunden. Dieses Handy bremst Tally, um Akku zu sparen: Erlaube Tally, im Hintergrund zu laufen."
   }
 }

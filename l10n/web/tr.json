@@ -1091,7 +1091,7 @@
     "share": "Bu defteri paylaş",
     "join": "Ortak deftere katıl",
     "shareT": "Bu defteri paylaş",
-    "shareBody": "Aynı Wi-Fi'daki telefonlar, Tally açıkken defteri kendiliğinden paylaşır. Bu defterin QR kodu olan herkes onu okuyabilir ve değiştirebilir.",
+    "shareBody": "Aynı Wi-Fi'daki telefonlar defteri kendiliğinden paylaşır: Tally açıkken hemen, kapalıyken her 15 dakikada bir. Bu defterin QR kodu olan herkes onu okuyabilir ve değiştirebilir.",
     "phoneName": "Bu telefonun adı",
     "phone": "Telefon",
     "phones": "Telefonlar",
@@ -1129,6 +1129,8 @@
     "noWifi": "Eşitlemek için Wi-Fi'a bağlan. Defterin bu telefonda çalışmaya devam ediyor.",
     "connecting": "{{name}} ile bağlantı kuruluyor… Tally'yi iki telefonda da, aynı Wi-Fi'da açık tut.",
     "cantReach": "{{name}} cihazına ulaşılamıyor. Tally'yi orada, bu telefonla aynı Wi-Fi'da açık tut.",
-    "tryAgain": "Tekrar dene"
+    "tryAgain": "Tekrar dene",
+    "closed": "Tally kapalıyken eşitle",
+    "closedWhy": "Telefonlar her 15 dakikada bir birkaç saniyeliğine buluşur. Bu telefon pil tasarrufu için Tally'yi kısıtlıyor: arka planda çalışmasına izin ver."
   }
 }

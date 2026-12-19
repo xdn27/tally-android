@@ -1091,7 +1091,7 @@
     "share": "Share this notebook",
     "join": "Join a shared notebook",
     "shareT": "Share this notebook",
-    "shareBody": "Phones on the same Wi-Fi swap it by themselves while Tally is open. Anyone with this notebook’s QR can read and change it.",
+    "shareBody": "Phones on the same Wi-Fi swap it by themselves: at once while Tally is open, and every 15 minutes while it’s closed. Anyone with this notebook’s QR can read and change it.",
     "phoneName": "This phone’s name",
     "phone": "Phone",
     "phones": "Phones",
@@ -1129,6 +1129,8 @@
     "noWifi": "Connect to Wi-Fi to sync. Your notebook still works on this phone.",
     "connecting": "Connecting to {{name}}… Keep Tally open on both phones, on the same Wi-Fi.",
     "cantReach": "Can’t reach {{name}}. Keep Tally open on it, on the same Wi-Fi as this phone.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "closed": "Sync while Tally is closed",
+    "closedWhy": "Every 15 minutes the phones meet for a few seconds. This phone holds Tally back to save battery: let it run in the background."
   }
 }

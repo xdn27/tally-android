@@ -1055,7 +1055,7 @@
     "share": "共享这个账本",
     "join": "加入共享账本",
     "shareT": "共享这个账本",
-    "shareBody": "只要打开 Tally，连接同一 Wi-Fi 的手机就会自动交换账本。拿到这个账本二维码的人都能查看和修改它。",
+    "shareBody": "连接同一 Wi-Fi 的手机会自动交换账本：打开 Tally 时立即同步，关闭时每 15 分钟同步一次。拿到这个账本二维码的人都能查看和修改它。",
     "phoneName": "这部手机的名称",
     "phone": "手机",
     "phones": "手机",
@@ -1092,6 +1092,8 @@
     "noWifi": "连接 Wi-Fi 后才能同步。账本在这部手机上仍可正常使用。",
     "connecting": "正在连接{{name}}…请在两部手机上都打开 Tally，并连接同一 Wi-Fi。",
     "cantReach": "无法连接{{name}}。请在那部手机上打开 Tally，并与这部手机连接同一 Wi-Fi。",
-    "tryAgain": "重试"
+    "tryAgain": "重试",
+    "closed": "Tally 关闭时也同步",
+    "closedWhy": "手机每 15 分钟碰面几秒钟。这部手机为省电限制了 Tally：请允许它在后台运行。"
   }
 }

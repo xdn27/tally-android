@@ -48,6 +48,8 @@ const ok = (c, m) => {
       W.SAVED = [];
       W.STOPS = [];
       W.WIFI = true;
+      W.INBOX = [];
+      W.BATTERY = true;
       W.ADDR = "";
       W.Android = {
         getColors: () => null,
@@ -68,6 +70,12 @@ const ok = (c, m) => {
         lanOffer: text => W.net("offer", text),
         lanSync: () => W.net("sync"),
         lanReach: (host, port) => W.net("reach", host, port),
+        lanInbox() {
+          const t = JSON.stringify(W.INBOX);
+          W.INBOX = [];
+          return t;
+        },
+        reminderHealth: () => JSON.stringify({ notif: true, exact: true, battery: W.BATTERY }),
         lanStatus: () => JSON.stringify({ wifi: W.WIFI, ip: W.WIFI ? W.ADDR : "", port: W.WIFI ? 53340 : 0, on: true }),
       };
     });
@@ -247,6 +255,32 @@ const ok = (c, m) => {
   );
   ok((await A.evaluate(() => localStorage.getItem(LS))) === saved, "…and saves nothing");
 
+  // ---- Ayah's Tally closed: what Ibu writes reaches his phone at a quarter hour's meeting, into its inbox
+  a.on = false;
+  await B.evaluate(
+    e => {
+      S.txns.push(e);
+      commit();
+      bookWriteNow();
+    },
+    ex("b3", 4, "c")
+  );
+  await settle(B);
+  ok(!(await A.evaluate(() => S.txns.some(t => t.id === "b3"))), "Ayah's Tally closed: nothing reaches the page");
+  await A.evaluate(t => /** @type {any} */ ((window).INBOX = [t]), b.offer); // the meeting, in the shell
+  a.on = true;
+  await A.evaluate(() => bookUp()); // Ayah opens Tally
+  await settle(A);
+  r = await A.evaluate(() => ({
+    has: S.txns.some(t => t.id === "b3"),
+    snack: $("#snack").textContent,
+    left: /** @type {any} */ (window).INBOX.length,
+  }));
+  ok(
+    r.has && r.snack.includes("1 new entry from Ibu") && !r.left,
+    "…and is merged as he opens it, saying so, the inbox taken"
+  );
+
   // ---- a state sealed with another key
   const sealed = await A.evaluate(async () => {
     const c = await bookSeal(
@@ -275,7 +309,15 @@ const ok = (c, m) => {
       /Last change: Today/.test(list[1]),
     "Settings lists the phones, this one first, each with its last change"
   );
-  ok(!(await B.isVisible("#book-off")), "on Wi-Fi, nothing to say");
+  ok(
+    !(await B.isVisible("#book-off")) && !(await B.isVisible("#book-held")),
+    "on Wi-Fi, and Tally free to run: nothing to say"
+  );
+  await B.evaluate(() => /** @type {any} */ ((window).BATTERY = false));
+  await settings(B);
+  ok(await B.isVisible("text=Sync while Tally is closed"), "battery-optimised: says it may hold the meetings back");
+  ok(await B.isVisible('#book-held [data-act="rem-fix"][data-v="battery"]'), "…with Allow, to Android's battery popup");
+  await B.evaluate(() => /** @type {any} */ ((window).BATTERY = true));
   await B.evaluate(() => /** @type {any} */ (window.WIFI = false));
   await settings(B);
   ok(await B.isVisible("text=Connect to Wi-Fi to sync."), "off Wi-Fi: says so");
@@ -307,7 +349,7 @@ const ok = (c, m) => {
       .join(),
   }));
   ok(
-    r.shared && r.ids === "a1,b1,b2",
+    r.shared && r.ids === "a1,b1,b2,b3",
     "Try again, with Ayah's Tally open: joined (an empty notebook isn't asked about)"
   );
   b.on = true;
@@ -318,7 +360,7 @@ const ok = (c, m) => {
   await tap(B, '[data-act="ask-ok"]');
   r = await B.evaluate(() => ({ shared: !!S.sync, stops: /** @type {any} */ (window).STOPS, n: S.txns.length }));
   ok(
-    !r.shared && r.stops.join() === "true" && !b.on && r.n === 3,
+    !r.shared && r.stops.join() === "true" && !b.on && r.n === 4,
     "Leave: the notebook stays, unshared, and the swapping stops"
   );
 
