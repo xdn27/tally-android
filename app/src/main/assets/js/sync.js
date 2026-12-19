@@ -106,6 +106,7 @@ function bookStart(s, book) {
     base: {},
     members: {},
   };
+  if (book.key) s.sync.key = book.key;
   bookStamp(s);
   return s;
 }
@@ -126,6 +127,7 @@ function bookJoin(s, book, ins) {
     base: {},
     members: {},
   };
+  if (book.key) s.sync.key = book.key;
   s.sync.ver[BOOK_SET] = [zero, "0", zero];
   s.sync.base[BOOK_SET] = bookHash(bookSettings(s));
   BOOK_ORDERED.forEach(kind => (s.sync.order[kind] = [zero, []]));
@@ -277,6 +279,8 @@ function bookRead(o) {
     ...bookMaps(o),
     base,
     members,
+    /* the notebook's key (bookfile.js), 32 bytes as base64url; none in a notebook shared by hand (book.js) */
+    ...(typeof o.key === "string" && /^[A-Za-z0-9_-]{43}$/.test(o.key) ? { key: o.key } : {}),
   };
 }
 /* another phone's state as read from its file, checked: null when it isn't one of this notebook's */
@@ -475,6 +479,7 @@ function bookMerge(s, ins) {
     base: {},
     members: {},
   };
+  if (y.key) z.key = y.key;
   const seen = new Set();
   BOOK_KINDS.forEach(kind =>
     n[kind].forEach(x => {

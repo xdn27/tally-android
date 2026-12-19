@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- App lock: Android's own fingerprint, face or screen-lock prompt (granted at install, never asked) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- a shared notebook's QR, scanned in the page when joining one (docs/specs/sync.md §8): asked only then -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- … and a phone or tablet without a camera still installs Tally (the code can be typed instead) -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="@bool/allow_backup"

@@ -68,7 +68,14 @@ public class FakeFolder extends ContentProvider {
     public Cursor query(Uri uri, String[] cols, String sel, String[] args, String sort) {
         if (broken != null) throw broken;
         MatrixCursor c = new MatrixCursor(cols);
-        for (String n : dir.list()) c.addRow(new Object[]{n, n}); // a document's id here is its name
+        for (String n : dir.list()) { // a document's id here is its name
+            File f = new File(dir, n);
+            Object[] row = new Object[cols.length];
+            for (int i = 0; i < cols.length; i++)
+                row[i] = DocumentsContract.Document.COLUMN_LAST_MODIFIED.equals(cols[i]) ? f.lastModified()
+                        : DocumentsContract.Document.COLUMN_SIZE.equals(cols[i]) ? f.length() : n;
+            c.addRow(row);
+        }
         return c;
     }
 

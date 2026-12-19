@@ -1,8 +1,9 @@
 # Shared notebook: one notebook on several phones
 
-Status: Draft (2026-12-19), for the maintainer's review. Steps 2 and 3 of §11 are built: the merge, the stamps and
-the fixes (`js/sync.js`, tests/e2e/68-sync.js), and a test panel in Settings of test builds that passes files by hand
-(`js/book.js`, tests/e2e/69-book-test-panel.js). Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+Status: Draft (2026-12-19), for the maintainer's review. Built so far: the merge, the stamps and the fixes
+(`js/sync.js`, tests/e2e/68-sync.js); a test panel in Settings of test builds (`js/book.js`, 69); the folder in the shell
+(`BookFolder.java`, BookFolderTest), encryption and the folder's reading and writing (`js/bookfile.js`, 70); the QR, drawn
+and scanned in the page (`js/vendor/`, 71). Still to come: the screens of §7 in every language, in place of the panel. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
 sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
 design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
 before work starts.
@@ -72,8 +73,10 @@ S.sync = {
   a backup into a shared notebook keeps the notebook shared: what the backup holds reaches the others as changes.
 - (2026-12-19, built) A tombstone keeps no value. When something still uses a deleted entity (§5.2), its newest live
   copy comes from the phone that still had it, which is always the phone that used it.
-- The key is not in `S`. The shell keeps it, wrapped by the Android Keystore, and hands it to the page through the
-  bridge (§8, security review).
+- (2026-12-19, built) The key **is** in `S.sync.key` (base64url). The draft had the shell keep it wrapped by the
+  Android Keystore, but the key only guards the files in the shared folder: on the phone it sits beside the notebook it
+  opens, which the app's own storage already holds in the clear. It never goes in a backup (`bookPlainJson()`) nor in
+  a phone's file (`bookOut()` lists what it writes). For the security review.
 
 ### 4.2 Balance fixes keep what they were set to, and what their phone knew
 
@@ -220,8 +223,10 @@ Tally – Family/                    the folder each member picks (Android's fol
   for now, to be measured.
 - `tally-book.json`'s `check` is the encryption of a fixed text, so a joining phone knows the key and the folder go
   together before it reads any member file.
-- To be settled in the security review shared with #42 (docs/specs/42-protected-backups.md): how the Keystore wraps the
-  key, and whether to share one routine with protected backups.
+- To be settled in the security review shared with #42 (docs/specs/42-protected-backups.md): whether to share one
+  routine with protected backups.
+- (2026-12-19, built) A phone writes its file only when its notebook changed: its clock and who has seen what are left
+  out of that comparison, so phones that agree stop writing, and so stop reading each other (tests/e2e/70).
 
 ## 7 · Screens
 
@@ -267,8 +272,9 @@ Settings gets a section **Shared notebook**, after Your data.
 
 ## 8 · The camera and the QR inside the page
 
-- **Showing:** the QR is drawn in the page with `qrcode-generator` (MIT), added to `js/` and to
-  THIRD_PARTY_NOTICES.md. The text is `tally1:<book>:<key, base64url>:<name>`, about 80 characters, version 5 at
+- **Showing:** the QR is drawn in the page with `qrcode-generator` (MIT), added to `js/vendor/` and to
+  THIRD_PARTY_NOTICES.md. (2026-12-19, built: both libraries are loaded only when a QR is drawn or scanned, not with
+  the page; jsQR alone is 257 KB.) The text is `tally1:<book>:<key, base64url>:<name>`, about 80 characters, version 5 at
   level M.
 - **Scanning:** `navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}})` into a `<video>`. Every
   few frames are drawn to a canvas and read with `jsQR` (Apache-2.0, added to `js/`, its license already in
@@ -279,6 +285,8 @@ Settings gets a section **Shared notebook**, after Your data.
   only after the person allows `CAMERA` when Android asks. The camera is never asked for anywhere else.
 - **Check on WebView 87:** `getUserMedia` on `appassets.androidplatform.net`, and whether the page's CSP
   (`default-src 'none'`) allows a `MediaStream` in `srcObject`. If not, add `media-src 'self' blob: mediastream:`.
+  (2026-12-19: in Chromium the CSP as it stands lets it through: tests/e2e/71 scans a QR from a fake camera with no
+  CSP report. Still to check on a phone's WebView.)
 - README's permission table gets a Camera row: "only to scan a shared notebook's QR, when you join one".
 
 ## 9 · Which sync apps work

@@ -1747,6 +1747,7 @@ function settingsView() {
     TH("settings.wipe") +
     "</button>" +
     (devBuild() ? bookTestHtml() : ""); // a shared notebook's test panel (book.js), in test builds only
+  if (BOOK_SHOW) setTimeout(bookQrRedraw); // its QR, drawn once the panel is in the page
   const ver =
     window.Android && Android.getVersion
       ? (() => {

@@ -147,7 +147,8 @@ public class BackupReceiver extends BroadcastReceiver {
     static void setFolder(Context ctx, Uri tree) {
         SharedPreferences p = prefs(ctx);
         String old = p.getString("tree", null);
-        if (old != null && !old.equals(tree.toString())) {
+        // the old folder's permission goes back, unless the shared notebook (BookFolder) uses the same one
+        if (old != null && !old.equals(tree.toString()) && !old.equals(BookFolder.folder(ctx))) {
             try {
                 ctx.getContentResolver().releasePersistableUriPermission(Uri.parse(old),
                         Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -161,6 +162,9 @@ public class BackupReceiver extends BroadcastReceiver {
         clearNotice(ctx);
         schedule(ctx);
     }
+
+    /** The picked folder's tree, or null: BookFolder keeps a permission the backup still uses. */
+    static String folder(Context ctx) { return prefs(ctx).getString("tree", null); }
 
     /** Takes away the "Tally couldn't back up" notification. */
     private static void clearNotice(Context ctx) {

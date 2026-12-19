@@ -43,6 +43,7 @@
     "../app/src/main/assets/js/search.js",
     "../app/src/main/assets/js/bridge.js",
     "../app/src/main/assets/js/backup.js",
+    "../app/src/main/assets/js/bookfile.js",
     "../app/src/main/assets/js/book.js",
     "../app/src/main/assets/js/gestures.js",
     "../app/src/main/assets/js/events.js",

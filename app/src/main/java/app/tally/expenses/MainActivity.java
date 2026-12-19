@@ -1,5 +1,6 @@
 package app.tally.expenses;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -12,11 +13,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.media.AudioAttributes;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -36,18 +37,20 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.webkit.WebViewAssetLoader;
 
@@ -55,6 +58,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.Arrays;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -70,6 +74,12 @@ public class MainActivity extends Activity {
     private static int saveSlot;
     private static final int PICK_FOLDER = 4;
     private static final int PICK_RESTORE = 5;
+    /** The shared notebook's folder (BookFolder), answered through window.tallyBookFolder. */
+    private static final int PICK_BOOK_FOLDER = 7;
+    /** The camera, asked when the page scans a shared notebook's QR (onPermissionRequest). */
+    private static final int CAMERA_REQ = 8;
+    /** The page's camera request waiting on Android's prompt, or null. */
+    private PermissionRequest cameraAsk;
     private static final int NOTIF_REQ = 3;
     /** Android 7-10's "confirm your screen lock" screen (App lock), answered in onActivityResult. */
     private static final int CONFIRM_REQ = 6;
@@ -281,6 +291,33 @@ public class MainActivity extends Activity {
             }
         });
 
+        // The camera, only for scanning a shared notebook's QR (book.js, docs/specs/sync.md §8): only the app's own page,
+        // only video, and only once Android's own prompt for the camera was answered yes; anything else is refused
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean ours = r.getOrigin() != null && "https".equals(r.getOrigin().getScheme())
+                            && HOST.equals(r.getOrigin().getHost());
+                    if (!ours || !Arrays.equals(r.getResources(), new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE})) {
+                        r.deny();
+                        return;
+                    }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        r.grant(r.getResources());
+                        return;
+                    }
+                    if (cameraAsk != null) cameraAsk.deny();
+                    cameraAsk = r;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQ);
+                });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest r) {
+                if (r == cameraAsk) cameraAsk = null;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
         ReminderReceiver.channels(this); // listed in Android's settings from the start, one per kind of reminder
         Lang.syncIfChanged(this); // the language changed while Tally wasn't running: notices and widget follow
@@ -379,6 +416,14 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == CAMERA_REQ) {
+            PermissionRequest r = cameraAsk;
+            cameraAsk = null;
+            if (r == null) return;
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources());
+            else r.deny();
+            return;
+        }
         if (requestCode != NOTIF_REQ) return;
         asking = false;
         // empty: the request was interrupted (a second one while the prompt was up), not refused
@@ -635,6 +680,21 @@ public class MainActivity extends Activity {
             }).start();
         } else if (requestCode == PICK_RESTORE) {
             restorePicked(resultCode == RESULT_OK && data != null ? data.getData() : null);
+        } else if (requestCode == PICK_BOOK_FOLDER) {
+            Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            String err = null;
+            if (tree != null) {
+                try {
+                    getContentResolver().takePersistableUriPermission(tree,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    BookFolder.setFolder(this, tree);
+                    err = "";
+                } catch (SecurityException e) {
+                    err = "keep_access";
+                }
+            }
+            if (!isDestroyed())
+                callPage("window.tallyBookFolder&&window.tallyBookFolder(" + (err == null ? "null" : JSONObject.quote(err)) + ")");
         } else if (requestCode == PICK_FOLDER) {
             Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
             if (tree == null) {
@@ -1260,6 +1320,66 @@ public class MainActivity extends Activity {
                     restoreResult("null," + JSONObject.quote("no_picker"));
                 }
             });
+        }
+
+        /**
+         * A shared notebook's folder (docs/specs/sync.md §6, BookFolder): the picker, answered through
+         * window.tallyBookFolder(null = cancelled, "" = picked, else a problem's code).
+         */
+        @JavascriptInterface
+        public void pickBookFolder() {
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_BOOK_FOLDER);
+                } catch (ActivityNotFoundException e) {
+                    callPage("window.tallyBookFolder&&window.tallyBookFolder(\"no_folder_picker\")");
+                }
+            });
+        }
+
+        /** {folder, usable}: whether a shared notebook's folder is picked and still allowed. */
+        @JavascriptInterface
+        public String bookStatus() { return BookFolder.status(MainActivity.this); }
+
+        /** Forgets the shared notebook's folder (Leave). */
+        @JavascriptInterface
+        public void bookForget() { BookFolder.forget(MainActivity.this); }
+
+        /** Writes this phone's file (or the notebook's) off the page's thread: window.tallyBookWrote(name, err or ""). */
+        @JavascriptInterface
+        public void bookWrite(String name, String text) {
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                String err = null;
+                try { err = BookFolder.write(app, name, text); }
+                catch (Throwable e) { err = BookFolder.E_WRITE; } // out of memory on a small phone
+                deliver("window.tallyBookWrote&&window.tallyBookWrote(" + JSONObject.quote(String.valueOf(name)) + ","
+                        + JSONObject.quote(err == null ? "" : err) + ")");
+            }).start();
+        }
+
+        /** Lists the folder's notebook and phone files off the page's thread: window.tallyBookList({files} or {error}). */
+        @JavascriptInterface
+        public void bookList() {
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                String json;
+                try { json = BookFolder.list(app); }
+                catch (Throwable e) { json = "{\"error\":\"" + BookFolder.E_GONE + "\"}"; }
+                deliver("window.tallyBookList&&window.tallyBookList(" + json + ")");
+            }).start();
+        }
+
+        /** Reads files (a JSON array of names) off the page's thread: window.tallyBookRead({name: {text} or {error}}). */
+        @JavascriptInterface
+        public void bookRead(String names) {
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                String json;
+                try { json = BookFolder.read(app, new JSONArray(names)); }
+                catch (Throwable e) { json = "{}"; }
+                deliver("window.tallyBookRead&&window.tallyBookRead(" + json + ")");
+            }).start();
         }
 
         /** Opens Android's folder picker for the daily backup; the answer comes back through window.tallyFolder. */

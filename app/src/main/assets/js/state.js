@@ -573,6 +573,7 @@ function save() {
   if (shell) whenKept(saveSeq, 0, stored);
   else if (!stored) setTimeout(saveFailed);
   mirrorSoon();
+  if (S.sync) bookWriteSoon(); // a shared notebook: this phone's file in the folder (bookfile.js)
 }
 const saveFailed = () =>
   askDialog(T("data.saveFailed.title"), T("data.saveFailed.body"), T("backup.save"), () => saveBackup(), {

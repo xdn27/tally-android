@@ -899,6 +899,14 @@ document.addEventListener(
         wipeAll();
         break;
       case "book-start":
+      case "book-make":
+      case "book-join-code":
+      case "book-again":
+      case "book-show":
+      case "book-scan":
+      case "book-scan-close":
+      case "book-copy":
+      case "book-now":
       case "book-join":
       case "book-send":
       case "book-merge":
