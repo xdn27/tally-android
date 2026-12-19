@@ -3,7 +3,7 @@
 Status: Draft (2026-12-19), for the maintainer's review. Built so far: the merge, the stamps and the fixes
 (`js/sync.js`, tests/e2e/68-sync.js); a test panel in Settings of test builds (`js/book.js`, 69); encryption (`js/bookfile.js`);
 the QR, drawn and scanned in the page (`js/vendor/`, 71); Settings → Shared notebook in every language (§7, `book.*`
-keys). A shared folder was built too, then replaced by the home Wi-Fi (§6, 2026-12-19). Still to come (§7.4): removing a phone by changing the key. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+keys). A shared folder was built too, then replaced by the home Wi-Fi (§6, 2026-12-19). All of §7 is built. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
 sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
 design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
 before work starts.
@@ -311,6 +311,15 @@ asks for the code in the same dialog. The phones are listed this one first, each
   phone keeps what it already has. The phone that removes makes a new key, writes its file with it and shows a new QR,
   and the other members scan it again. Until they do, they see "This notebook's code changed: scan the new QR". The
   removed member's file is ignored from then on, by device id.
+- (2026-12-19, built) Each other phone in Settings' list has **Remove**: asked first ("Remove Ibu? Ibu's phone keeps
+  what it already has, but gets nothing new…"), then the notebook gets a new key (so a new tag, §6.1), the phone is
+  marked out in `S.sync.members[dev].out` and its address forgotten (`Android.lanForget`), and the new QR shows at
+  once. The mark spreads with the merge and stays for good on every phone (`bookMerge`), and a state from a phone
+  marked out isn't opened. A phone still on the old key learns of it from the envelope's `kt`, the new key's tag:
+  Settings then says "Ayah changed this notebook's code. Scan its new QR to keep syncing." with **Scan the new QR**,
+  which takes the same notebook's code without a name and only puts the new key in (`bookRekey`). For the security
+  review: `kt` isn't covered by the encryption, so a phone of the network could make that notice show; it can't do
+  more, since the key itself only comes from the QR.
 
 ## 8 · The camera and the QR inside the page
 

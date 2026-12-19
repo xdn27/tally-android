@@ -1133,6 +1133,14 @@
     "closed": "Sync while Tally is closed",
     "closedWhy": "Every 15 minutes the phones meet for a few seconds. This phone holds Tally back to save battery: let it run in the background.",
     "by": "Written by {{name}}",
-    "bySec": "Written by"
+    "bySec": "Written by",
+    "remove": "Remove",
+    "removeQ": "Remove {{name}}?",
+    "removeBody": "{{name}}’s phone keeps what it already has, but gets nothing new. This notebook gets a new code: on each other phone, scan its new QR.",
+    "removed": "{{name}} removed. Scan the new QR on the other phones",
+    "rekeyQ": "{{name}} changed this notebook’s code. Scan its new QR to keep syncing.",
+    "rekeyScan": "Scan the new QR",
+    "rekeyed": "Code updated. Syncing again",
+    "notThis": "That’s another notebook’s code."
   }
 }

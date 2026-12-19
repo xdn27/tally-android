@@ -1170,6 +1170,14 @@
     "closed": "Sincronizar con Tally cerrado",
     "closedWhy": "Cada 15 minutos los teléfonos se encuentran unos segundos. Este teléfono frena a Tally para ahorrar batería: deja que funcione en segundo plano.",
     "by": "Escrito por {{name}}",
-    "bySec": "Escrito por"
+    "bySec": "Escrito por",
+    "remove": "Quitar",
+    "removeQ": "¿Quitar a {{name}}?",
+    "removeBody": "El teléfono de {{name}} conserva lo que ya tiene, pero no recibirá nada nuevo. Este cuaderno tendrá un código nuevo: en cada uno de los otros teléfonos, escanea su nuevo QR.",
+    "removed": "Se quitó a {{name}}. Escanea el nuevo QR en los otros teléfonos",
+    "rekeyQ": "{{name}} cambió el código de este cuaderno. Escanea su nuevo QR para seguir sincronizando.",
+    "rekeyScan": "Escanear el nuevo QR",
+    "rekeyed": "Código actualizado. Sincronizando de nuevo",
+    "notThis": "Ese es el código de otro cuaderno."
   }
 }

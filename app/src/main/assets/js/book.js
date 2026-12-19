@@ -86,19 +86,40 @@ function bookHtml() {
     h = reminderHealth(),
     held = !!h && h.battery === false, // the phone may hold the quarter-hour meetings (§6.4) while Tally is closed
     phones = Object.keys(y.members)
+      .filter(d => !y.members[d].out)
       .sort((p, q) => (p === y.dev ? -1 : q === y.dev ? 1 : bookWho(y, p).localeCompare(bookWho(y, q))))
       .map(
         d =>
-          '<div class="book-phone"><b>' +
+          '<div class="book-phone' +
+          (d === y.dev ? "" : " rm") +
+          '"><b>' +
           esc(bookWho(y, d)) +
           "</b>" +
           (d === y.dev ? ' <span class="muted">· ' + TH("book.thisPhone") + "</span>" : "") +
           '<div class="muted small">' +
           esc(y.members[d].seen ? T("book.changed", { when: bookWhen(y.members[d].seen) }) : T("book.notYet")) +
-          "</div></div>"
+          "</div>" +
+          (d === y.dev
+            ? ""
+            : '<button class="btn text book-rm" data-act="book-remove" data-v="' +
+              esc(d) +
+              '" aria-label="' +
+              TH("book.removeQ", { name: bookWho(y, d) }) +
+              '">' +
+              TH("book.remove") +
+              "</button>") +
+          "</div>"
       )
       .join("");
+  const moved = BOOK_REKEY && y.members[BOOK_REKEY];
   return (
+    (moved
+      ? '<div class="card" id="book-rekey"><p style="margin:0">' +
+        TH("book.rekeyQ", { name: bookWho(y, BOOK_REKEY) }) +
+        '</p><div class="gap"></div><button class="btn" data-act="book-rekey">' +
+        TH("book.rekeyScan") +
+        '</button></div><div class="gap"></div>'
+      : "") +
     '<div class="card"><h3>' +
     TH("book.phones") +
     "</h3>" +
@@ -191,8 +212,8 @@ function bookJoinShow(typed, why) {
   const name = $("#book-name") ? /** @type {HTMLInputElement} */ ($("#book-name")).value : null;
   bookScanStop();
   bookDialog(
-    T("book.joinT"),
-    bookNameField() +
+    T(S.sync ? "book.rekeyScan" : "book.joinT"),
+    (S.sync ? "" : bookNameField()) + // scanning a changed code again (§7.4): this phone keeps its name
       (typed
         ? (why ? '<p class="dlg-x">' + esc(why) + "</p>" : "") +
           '<label class="field"><span>' +
@@ -204,7 +225,7 @@ function bookJoinShow(typed, why) {
     bookBtn("book-scan-close", T("common.cancel")) +
       (typed ? bookBtn("book-join-code", T("book.joinOk")) : bookBtn("book-type", T("book.typeInstead")))
   );
-  if (name != null) /** @type {HTMLInputElement} */ ($("#book-name")).value = name;
+  if (name != null && $("#book-name")) /** @type {HTMLInputElement} */ ($("#book-name")).value = name;
   if (typed) return;
   bookScan(
     /** @type {HTMLVideoElement} */ ($("#book-video")),
@@ -212,15 +233,16 @@ function bookJoinShow(typed, why) {
     () => $("#book-video") && bookJoinShow(true, T("book.noCamera"))
   );
 }
-/* the section's buttons (events.js) */
-function bookAct(act) {
+/* the section's buttons (events.js); v: the phone, for Remove */
+function bookAct(act, v) {
   if (act === "book-share")
     bookDialog(
       T("book.shareT"),
       '<p class="dlg-x">' + TH("book.shareBody") + "</p>" + bookNameField(),
       bookBtn("pd-close", T("common.cancel")) + bookBtn("book-make", T("book.shareOk"))
     );
-  else if (act === "book-join-ask") bookJoinShow(false);
+  else if (act === "book-join-ask" || act === "book-rekey") bookJoinShow(false);
+  else if (act === "book-remove") bookRemove(v);
   else if (act === "book-type") bookJoinShow(true);
   else if (act === "book-start") {
     bookStart(S, { book: bookNewId(), dev: bookNewId(), name: bookTyped() });
@@ -271,6 +293,7 @@ function bookAct(act) {
       BOOK_SHOW = false;
       BOOK_LAST = "";
       BOOK_SEEN.clear();
+      BOOK_REKEY = "";
       if (keyed && bookBridge()) Android.lanStop(true);
       commit();
       snack(T("book.left"));
@@ -349,6 +372,7 @@ let BOOK_JOIN = /** @type {any} */ (null),
 /* Join (§7.2): reaches the phone that showed the code (its address in the code, else discovery) and waits for its
    notebook, which must open with the code's key; then asks, and saves a backup first when this phone has data */
 async function bookJoinWait(code, name, dev) {
+  if (S.sync) return bookRekey(code);
   bookScanStop();
   dev = dev || bookNewId();
   BOOK_JOIN = { code, name, dev };
@@ -379,6 +403,47 @@ async function bookJoinWait(code, name, dev) {
       bookBtn("book-join-cancel", T("common.cancel")) + bookBtn("book-join-retry", T("book.tryAgain"))
     );
   }, BOOK_JOIN_MS);
+}
+/* Remove a phone (§7.4): there is no server to shut it out, so the notebook gets a new key, and the phones that stay
+   scan its new QR; the removed one keeps what it had and gets nothing new. Marked out for good, on every phone. */
+function bookRemove(dev) {
+  const y = S.sync;
+  if (!y || !y.key || !y.members[dev] || dev === y.dev) return;
+  const name = bookWho(y, dev);
+  askDialog(T("book.removeQ", { name }), T("book.removeBody", { name }), T("book.remove"), async () => {
+    y.members[dev].out = 1;
+    y.key = bookNewKey();
+    BOOK_SEEN.clear();
+    if (BOOK_REKEY === dev) BOOK_REKEY = "";
+    commit();
+    await bookUp();
+    BOOK_SHOW = true;
+    render();
+    bookQrRedraw();
+    snack(T("book.removed", { name }));
+  });
+}
+/* the phone that changed the notebook's code, while this phone still has the old one (§7.4): Settings asks to scan */
+let BOOK_REKEY = "";
+function bookCodeChanged(dev) {
+  if (BOOK_REKEY === dev) return;
+  BOOK_REKEY = dev;
+  if (V.screen === "settings" && !$("#sheet").innerHTML && !$("#pop").innerHTML) render();
+  snack(T("book.rekeyQ", { name: bookWho(S.sync, dev) }));
+}
+/* the new code scanned: same notebook, new key; this phone keeps its notebook, its id and its name */
+async function bookRekey(code) {
+  bookScanStop();
+  closePop();
+  if (!S.sync || code.book !== S.sync.book) return snack(T("book.notThis"));
+  S.sync.key = code.key;
+  BOOK_REKEY = "";
+  BOOK_SEEN.clear();
+  commit();
+  await bookUp();
+  if (code.host) Android.lanReach(code.host, code.port);
+  render();
+  snack(T("book.rekeyed"));
 }
 /* the join's waiting over: arrived (stop false), or given up (stop true: the shell stops listening) */
 function bookJoinEnd(stop) {

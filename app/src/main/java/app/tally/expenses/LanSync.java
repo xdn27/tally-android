@@ -144,6 +144,12 @@ final class LanSync {
         if (forget) forgetPeers();
     }
 
+    /** A phone removed from the notebook (§7.4): its address isn't tried any more. */
+    void forget(String peer) {
+        if (peer == null || peers.remove(peer) == null) return;
+        prefs().edit().remove("peer." + peer).apply();
+    }
+
     /** True while this phone syncs a notebook (LanAlarm: whether to meet). */
     boolean shared() { return book != null; }
 

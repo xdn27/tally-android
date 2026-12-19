@@ -1352,6 +1352,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String lanInbox() { return lan().take(); }
 
+        /** A phone removed from the shared notebook: no longer tried. */
+        @JavascriptInterface
+        public void lanForget(String dev) { lan().forget(dev); }
+
         /** Opens Android's folder picker for the daily backup; the answer comes back through window.tallyFolder. */
         @JavascriptInterface
         public void pickBackupFolder() {

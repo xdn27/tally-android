@@ -269,7 +269,11 @@ function bookRead(o) {
   Object.keys(m).forEach(d => {
     const x = bookObj(m[d]);
     if (BOOK_ID.test(d) && x && (x.seen === "" || HLC.test(x.seen)))
-      members[d] = { name: typeof x.name === "string" ? x.name.slice(0, 40) : "", seen: x.seen };
+      members[d] = {
+        name: typeof x.name === "string" ? x.name.slice(0, 40) : "",
+        seen: x.seen,
+        ...(x.out === 1 ? { out: 1 } : {}), // removed (spec §7.4): for good, on every phone
+      };
   });
   return {
     book: o.book,
@@ -512,6 +516,12 @@ function bookMerge(s, ins) {
     z.members[x.dev] = { name: x.name, seen: hlcMax(x.clock, (z.members[x.dev] || {}).seen) };
   });
   z.members[y.dev] = { name: y.name, seen: z.clock };
+  /* a phone removed on any phone stays removed (§7.4); this phone never marks itself */
+  srcs.concat([y]).forEach(x =>
+    Object.keys(x.members).forEach(d => {
+      if (x.members[d].out && z.members[d] && d !== y.dev) z.members[d].out = 1;
+    })
+  );
   n.sync = z;
   /* what came: entries live now that weren't here, by the phone that wrote them */
   const had = new Set(s.txns.map(t => t.id)),

@@ -2496,6 +2496,18 @@ mark.hl {
 .book-phone + .book-phone {
   border-top: 1px solid var(--outline-variant);
 }
+/* another phone's row: Remove at its end, centred on the row */
+.book-phone.rm {
+  position: relative;
+  padding-inline-end: 104px;
+}
+.book-rm {
+  width: auto;
+  position: absolute;
+  inset-inline-end: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
 
 /* sheet, dialog layer, snackbar */
 .sheet {

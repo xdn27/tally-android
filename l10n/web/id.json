@@ -1096,6 +1096,14 @@
     "closed": "Sinkron saat Tally tertutup",
     "closedWhy": "Setiap 15 menit ponsel-ponsel bertemu beberapa detik. Ponsel ini menahan Tally untuk menghemat baterai: izinkan Tally berjalan di latar belakang.",
     "by": "Ditulis oleh {{name}}",
-    "bySec": "Ditulis oleh"
+    "bySec": "Ditulis oleh",
+    "remove": "Keluarkan",
+    "removeQ": "Keluarkan {{name}}?",
+    "removeBody": "Ponsel {{name}} tetap menyimpan catatan yang sudah ada, tapi tidak mendapat yang baru. Buku ini mendapat kode baru: di setiap ponsel lain, pindai QR barunya.",
+    "removed": "{{name}} dikeluarkan. Pindai QR baru di ponsel lain",
+    "rekeyQ": "{{name}} mengganti kode buku ini. Pindai QR barunya agar tetap sinkron.",
+    "rekeyScan": "Pindai QR baru",
+    "rekeyed": "Kode diperbarui. Sinkron lagi",
+    "notThis": "Itu kode buku lain."
   }
 }

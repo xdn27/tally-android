@@ -1133,6 +1133,14 @@
     "closed": "Tally kapalıyken eşitle",
     "closedWhy": "Telefonlar her 15 dakikada bir birkaç saniyeliğine buluşur. Bu telefon pil tasarrufu için Tally'yi kısıtlıyor: arka planda çalışmasına izin ver.",
     "by": "Yazan: {{name}}",
-    "bySec": "Yazan"
+    "bySec": "Yazan",
+    "remove": "Çıkar",
+    "removeQ": "{{name}} çıkarılsın mı?",
+    "removeBody": "{{name}} telefonu elindekileri korur ama yeni bir şey almaz. Bu defter yeni bir kod alır: diğer her telefonda yeni QR kodunu tara.",
+    "removed": "{{name}} çıkarıldı. Diğer telefonlarda yeni QR kodunu tara",
+    "rekeyQ": "{{name}} bu defterin kodunu değiştirdi. Eşitlemeye devam etmek için yeni QR kodunu tara.",
+    "rekeyScan": "Yeni QR kodunu tara",
+    "rekeyed": "Kod güncellendi. Yeniden eşitleniyor",
+    "notThis": "Bu başka bir defterin kodu."
   }
 }

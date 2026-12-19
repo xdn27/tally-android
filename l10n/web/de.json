@@ -1133,6 +1133,14 @@
     "closed": "Synchronisieren, wenn Tally geschlossen ist",
     "closedWhy": "Alle 15 Minuten treffen sich die Handys für ein paar Sekunden. Dieses Handy bremst Tally, um Akku zu sparen: Erlaube Tally, im Hintergrund zu laufen.",
     "by": "Geschrieben von {{name}}",
-    "bySec": "Geschrieben von"
+    "bySec": "Geschrieben von",
+    "remove": "Entfernen",
+    "removeQ": "{{name}} entfernen?",
+    "removeBody": "Das Handy von {{name}} behält, was es schon hat, bekommt aber nichts Neues mehr. Dieses Notizbuch bekommt einen neuen Code: Scanne auf jedem anderen Handy den neuen QR-Code.",
+    "removed": "{{name}} entfernt. Scanne den neuen QR-Code auf den anderen Handys",
+    "rekeyQ": "{{name}} hat den Code dieses Notizbuchs geändert. Scanne den neuen QR-Code, um weiter zu synchronisieren.",
+    "rekeyScan": "Neuen QR-Code scannen",
+    "rekeyed": "Code aktualisiert. Es wird wieder synchronisiert",
+    "notThis": "Das ist der Code eines anderen Notizbuchs."
   }
 }

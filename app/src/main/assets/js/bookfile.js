@@ -107,6 +107,8 @@ async function bookUp() {
     return;
   }
   BOOK_LAST = ""; // handed again: the shell may have started afresh
+  /* the phones removed (§7.4): not tried any more */
+  Object.keys(y.members).forEach(d => y.members[d].out && Android.lanForget && Android.lanForget(d));
   /* what came while Tally was closed, at a quarter hour's meeting (§6.4) */
   let inbox = [];
   try {
@@ -140,7 +142,9 @@ async function bookWriteNow() {
   BOOK_LAST = bookSame(out);
   try {
     const c = await bookSeal(S.sync.key, S.sync.book, S.sync.dev, plain);
-    Android.lanOffer(JSON.stringify({ tally: "member", format: 1, book: S.sync.book, dev: S.sync.dev, ...c }));
+    /* kt: the key's tag (§6.1, public anyway): a phone with an older key learns the code changed (§7.4) */
+    const kt = await bookTag(S.sync.key);
+    Android.lanOffer(JSON.stringify({ tally: "member", format: 1, book: S.sync.book, dev: S.sync.dev, kt, ...c }));
     Android.lanSync(); // the news goes to the phones around now
   } catch (e) {
     BOOK_LAST = "";
@@ -164,7 +168,10 @@ async function onLanGot(text) {
     o = JSON.parse(text);
   } catch (e) {}
   if (!o || o.dev === y.dev || BOOK_SEEN.get(o.dev) === o.iv) return;
+  const m = y.members[o.dev];
+  if (m && m.out) return; // removed (§7.4)
   const st = await bookMemberRead(text, y);
+  if (!st && m && typeof o.kt === "string" && S.sync && o.kt !== (await bookTag(y.key))) bookCodeChanged(o.dev);
   if (!st || st.dev === y.dev || !S.sync) return; // another notebook's, another key's (§7.4), or this phone's own
   BOOK_SEEN.set(o.dev, o.iv);
   BOOK_WAIT = BOOK_WAIT.filter(x => x.dev !== st.dev).concat(st);

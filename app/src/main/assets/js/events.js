@@ -915,7 +915,9 @@ document.addEventListener(
       case "book-send":
       case "book-merge":
       case "book-leave":
-        bookAct(act);
+      case "book-remove":
+      case "book-rekey":
+        bookAct(act, v);
         break;
     }
   }

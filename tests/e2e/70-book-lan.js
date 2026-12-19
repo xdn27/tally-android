@@ -47,6 +47,7 @@ const ok = (c, m) => {
       const W = /** @type {any} */ (window);
       W.SAVED = [];
       W.STOPS = [];
+      W.FORGOT = [];
       W.WIFI = true;
       W.INBOX = [];
       W.BATTERY = true;
@@ -70,6 +71,9 @@ const ok = (c, m) => {
         lanOffer: text => W.net("offer", text),
         lanSync: () => W.net("sync"),
         lanReach: (host, port) => W.net("reach", host, port),
+        lanForget(dev) {
+          W.FORGOT.push(dev);
+        },
         lanInbox() {
           const t = JSON.stringify(W.INBOX);
           W.INBOX = [];
@@ -386,13 +390,108 @@ const ok = (c, m) => {
   );
   b.on = true;
 
+  // ---- Ayah removes the third phone (§7.4): a new key; Ibu scans the new QR; the removed phone gets nothing new
+  const c = at(C),
+    oldTag = a.tag,
+    oldKey = await A.evaluate(() => S.sync.key);
+  await A.evaluate(() => Android.lanSync()); // Ayah's phone knows the third one
+  await settle(A);
+  await settings(A);
+  ok(
+    (await A.$$eval(".book-phone", els => els.map(e => e.querySelector("b").textContent))).length === 3,
+    "Ayah's Settings lists three phones"
+  );
+  await tap(A, `.book-rm[data-v="${c.dev}"]`);
+  ok(await A.isVisible("text=Remove Pixel 8?"), "Remove: asks first, naming the phone");
+  ok(await A.isVisible("text=gets nothing new"), "…saying it keeps what it has and gets nothing new");
+  await tap(A, '[data-act="ask-ok"]');
+  await settle(A);
+  r = await A.evaluate(
+    dev => ({
+      key: S.sync.key,
+      out: S.sync.members[dev].out,
+      rows: [...document.querySelectorAll(".book-phone b")].map(e => e.textContent).join(),
+      qr: !!$("#book-qr svg"),
+      code: $("#book-code-text").textContent.trim(),
+      snack: $("#snack").textContent,
+      forgot: /** @type {any} */ (window).FORGOT.includes(dev),
+    }),
+    c.dev
+  );
+  ok(r.key !== oldKey && r.out === 1 && a.tag !== oldTag, "…removed: the notebook has a new key, and so a new tag");
+  ok(r.rows === "Ayah,Ibu" && r.forgot, "…the phone is off the list, and its address isn't tried any more");
+  ok(
+    r.qr && r.code.includes(r.key) && r.snack.includes("Scan the new QR on the other phones"),
+    "…and the new QR shows at once"
+  );
+  const newCode = r.code;
+
+  // Ibu's phone still has the old key: it hears the code changed
+  await B.evaluate(() => (BOOK_SEEN.clear(), 0));
+  await deliver(b, a.offer);
+  await settle(B);
+  await settings(B);
+  ok(
+    await B.isVisible("text=Ayah changed this notebook’s code."),
+    "Ibu's phone, with the old key: says Ayah changed the code"
+  );
+  await tap(B, '[data-act="book-rekey"]');
+  await B.waitForSelector("#book-code");
+  ok(!(await B.isVisible("#pop #book-name")), "…scanning again asks no name: the phone keeps its own");
+  await B.fill("#book-code", newCode);
+  await tap(B, '[data-act="book-join-code"]');
+  await settle(B);
+  r = await B.evaluate(() => ({
+    key: S.sync.key,
+    rekey: !!$("#book-rekey"),
+    snack: $("#snack").textContent,
+    n: S.txns.length,
+  }));
+  ok(r.key === (await A.evaluate(() => S.sync.key)) && b.tag === a.tag, "…the new QR scanned: Ibu has the new key");
+  ok(!r.rekey && r.snack.includes("Code updated") && r.n === 4, "…keeping her notebook, and the notice goes");
+  await A.evaluate(
+    e => {
+      S.txns.push(e);
+      commit();
+      bookWriteNow();
+    },
+    ex("a2", 2, "c")
+  );
+  await settle(B);
+  r = await B.evaluate(
+    dev => ({ has: S.txns.some(t => t.id === "a2"), out: S.sync.members[dev] && S.sync.members[dev].out }),
+    c.dev
+  );
+  ok(r.has && r.out === 1, "Ayah's new entry reaches Ibu, whose phone now knows the third one is out too");
+
+  // the removed phone: what it writes reaches no one; what it gets, it can't open
+  await C.evaluate(
+    e => {
+      S.txns.push(e);
+      commit();
+      bookWriteNow();
+    },
+    ex("c1", 9, "c")
+  );
+  await settle(C);
+  await deliver(a, c.offer); // even handed straight to Ayah's phone
+  await deliver(b, c.offer);
+  await deliver(c, a.offer);
+  await settle(A);
+  r = {
+    a: await A.evaluate(() => S.txns.some(t => t.id === "c1")),
+    b: await B.evaluate(() => S.txns.some(t => t.id === "c1")),
+    c: await C.evaluate(() => S.txns.some(t => t.id === "a2")),
+  };
+  ok(!r.a && !r.b && !r.c, "the removed phone's entry reaches no one, and Ayah's new one doesn't reach it");
+
   // ---- leave
   await settings(B);
   await tap(B, '[data-act="book-leave"]');
   await tap(B, '[data-act="ask-ok"]');
   r = await B.evaluate(() => ({ shared: !!S.sync, stops: /** @type {any} */ (window).STOPS, n: S.txns.length }));
   ok(
-    !r.shared && r.stops.join() === "true" && !b.on && r.n === 4,
+    !r.shared && r.stops.join() === "true" && !b.on && r.n === 5,
     "Leave: the notebook stays, unshared, and the swapping stops"
   );
 
