@@ -901,7 +901,8 @@ document.addEventListener(
       case "book-start":
       case "book-make":
       case "book-join-code":
-      case "book-again":
+      case "book-join-retry":
+      case "book-join-cancel":
       case "book-show":
       case "book-share":
       case "book-join-ask":

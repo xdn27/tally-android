@@ -16,8 +16,7 @@ syncReminders();
 syncWidget();
 syncBackup();
 mirrorNow();
-bookWriteSoon(); // a shared notebook: this phone's file, then what the others wrote (bookfile.js)
-bookPoll();
+bookUp(); // a shared notebook: swapping with its other phones on the Wi-Fi (bookfile.js)
 if (unreadable)
   askDialog(
     T("data.unreadable.title"),
@@ -48,10 +47,7 @@ Object.assign(window, {
     flushMirror();
     bookFlush();
   },
-  tallyBookFolder: onBookFolder,
-  tallyBookList: onBookList,
-  tallyBookRead: onBookRead,
-  tallyBookWrote: onBookWrote,
+  tallyLanGot: onLanGot,
   tallyLock: onLockState,
 });
 /* the page is drawn: the shell ends its launch screen (the logo). Called right away, not from requestAnimationFrame,

@@ -575,7 +575,7 @@ function onAppResume() {
   if (V.screen === "home" && !$("#sheet").innerHTML && !$("#pop").innerHTML && checkDue() !== !!$("#app .check"))
     render();
   backupNudge();
-  bookPoll(); // a shared notebook: what the other phones wrote meanwhile (bookfile.js)
+  bookUp(); // a shared notebook: swapping again with the phones around (bookfile.js)
 }
 /* a file through Android's save dialog; `then` runs once it is saved (onFileSaved) */
 function saveOut(name, mime, text, then) {

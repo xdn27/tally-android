@@ -125,7 +125,7 @@ small, calm and fast — no budgets, no charts you have to study, no sign-up.
 | **Android** | 7.0 (API 24) or newer |
 | **Android System WebView** | version 87 or newer — kept up to date through Google Play on almost every phone |
 | **Storage** | about 2 MB for the app, plus your data |
-| **Internet** | not needed (Tally doesn't even ask for the permission) |
+| **Internet** | not needed: Tally never goes on the internet. A shared notebook's phones talk to each other on your own Wi-Fi only |
 | **Material You colours** | Android 12 or newer (older versions use Tally's own colours) |
 | **Notifications** | optional; Tally asks on first open (Android 13+), and you can allow it later in Settings |
 
@@ -183,6 +183,7 @@ content.
 | Run at startup | to re-arm reminders and the daily backup after the phone restarts |
 | Vibrate | short ticks as you tap, drag and save (Settings → Feel turns them off) |
 | Biometrics | Lock Tally, if you turn it on: Android's own fingerprint, face or screen-lock prompt (Tally never sees your fingerprint or face) |
+| Network (Android calls it Internet) | only for a shared notebook: its phones find each other and swap it, encrypted, on your own Wi-Fi while Tally is open; never anything on the internet |
 | Camera | only to scan a shared notebook's QR when you join one, asked then; the picture is read on the phone and never kept (the code can be typed instead) |
 
 ## Build from source

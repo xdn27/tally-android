@@ -74,8 +74,6 @@ public class MainActivity extends Activity {
     private static int saveSlot;
     private static final int PICK_FOLDER = 4;
     private static final int PICK_RESTORE = 5;
-    /** The shared notebook's folder (BookFolder), answered through window.tallyBookFolder. */
-    private static final int PICK_BOOK_FOLDER = 7;
     /** The camera, asked when the page scans a shared notebook's QR (onPermissionRequest). */
     private static final int CAMERA_REQ = 8;
     /** The page's camera request waiting on Android's prompt, or null. */
@@ -343,6 +341,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         paused = false;
+        LanSync.get(this, MainActivity::lanGot).resume(); // a shared notebook swaps only while Tally is in front
         // a screen Tally opened that came and went without Tally leaving the screen (a permission prompt, a popup):
         // no trip to excuse a later lock (onStart, which reads it, runs before this)
         ownTrip = false;
@@ -369,6 +368,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         paused = true;
+        LanSync.get(this, MainActivity::lanGot).pause();
         if (web == null) return;
         web.evaluateJavascript("window.tallyPause&&window.tallyPause()", v -> {
             if (Build.VERSION.SDK_INT >= 29) sleep();
@@ -548,6 +548,11 @@ public class MainActivity extends Activity {
      * Hands a window.tally* call to the page of the activity on screen, from any thread: a background thread's answer
      * then reaches the page even if the activity was recreated meanwhile (renderer lost, text size changed).
      */
+    /** A shared notebook's state from another phone (LanSync), for the page to open and merge. */
+    static void lanGot(String text) {
+        deliver("window.tallyLanGot&&window.tallyLanGot(" + JSONObject.quote(text) + ")");
+    }
+
     static void deliver(String js) {
         MAIN.post(() -> {
             MainActivity a = live;
@@ -680,21 +685,6 @@ public class MainActivity extends Activity {
             }).start();
         } else if (requestCode == PICK_RESTORE) {
             restorePicked(resultCode == RESULT_OK && data != null ? data.getData() : null);
-        } else if (requestCode == PICK_BOOK_FOLDER) {
-            Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
-            String err = null;
-            if (tree != null) {
-                try {
-                    getContentResolver().takePersistableUriPermission(tree,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                    BookFolder.setFolder(this, tree);
-                    err = "";
-                } catch (SecurityException e) {
-                    err = "keep_access";
-                }
-            }
-            if (!isDestroyed())
-                callPage("window.tallyBookFolder&&window.tallyBookFolder(" + (err == null ? "null" : JSONObject.quote(err)) + ")");
         } else if (requestCode == PICK_FOLDER) {
             Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
             if (tree == null) {
@@ -1322,10 +1312,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        /**
-         * A shared notebook's folder (docs/specs/sync.md §6, BookFolder): the picker, answered through
-         * window.tallyBookFolder(null = cancelled, "" = picked, else a problem's code).
-         */
         /** The phone's own name (Settings → About phone), else its model: suggested for it in a shared notebook. */
         @JavascriptInterface
         public String phoneName() {
@@ -1337,61 +1323,30 @@ public class MainActivity extends Activity {
             return n == null ? "" : n.trim();
         }
 
-        @JavascriptInterface
-        public void pickBookFolder() {
-            runOnUiThread(() -> {
-                try {
-                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_BOOK_FOLDER);
-                } catch (ActivityNotFoundException e) {
-                    callPage("window.tallyBookFolder&&window.tallyBookFolder(\"no_folder_picker\")");
-                }
-            });
-        }
+        /*
+         * A shared notebook over the home Wi-Fi (docs/specs/sync.md §6, LanSync): the page names the notebook, hands
+         * this phone's sealed state, and asks for swaps; what comes arrives through window.tallyLanGot(text).
+         */
+        private LanSync lan() { return LanSync.get(MainActivity.this, MainActivity::lanGot); }
 
-        /** {folder, usable}: whether a shared notebook's folder is picked and still allowed. */
         @JavascriptInterface
-        public String bookStatus() { return BookFolder.status(MainActivity.this); }
+        public void lanStart(String tag, String dev, String book) { lan().start(tag, dev, book); }
 
-        /** Forgets the shared notebook's folder (Leave). */
         @JavascriptInterface
-        public void bookForget() { BookFolder.forget(MainActivity.this); }
+        public void lanStop(boolean forget) { lan().stop(forget); }
 
-        /** Writes this phone's file (or the notebook's) off the page's thread: window.tallyBookWrote(name, err or ""). */
         @JavascriptInterface
-        public void bookWrite(String name, String text) {
-            final Context app = getApplicationContext();
-            new Thread(() -> {
-                String err = null;
-                try { err = BookFolder.write(app, name, text); }
-                catch (Throwable e) { err = BookFolder.E_WRITE; } // out of memory on a small phone
-                deliver("window.tallyBookWrote&&window.tallyBookWrote(" + JSONObject.quote(String.valueOf(name)) + ","
-                        + JSONObject.quote(err == null ? "" : err) + ")");
-            }).start();
-        }
+        public void lanOffer(String text) { lan().offer(text); }
 
-        /** Lists the folder's notebook and phone files off the page's thread: window.tallyBookList({files} or {error}). */
         @JavascriptInterface
-        public void bookList() {
-            final Context app = getApplicationContext();
-            new Thread(() -> {
-                String json;
-                try { json = BookFolder.list(app); }
-                catch (Throwable e) { json = "{\"error\":\"" + BookFolder.E_GONE + "\"}"; }
-                deliver("window.tallyBookList&&window.tallyBookList(" + json + ")");
-            }).start();
-        }
+        public void lanSync() { lan().syncAll(); }
 
-        /** Reads files (a JSON array of names) off the page's thread: window.tallyBookRead({name: {text} or {error}}). */
         @JavascriptInterface
-        public void bookRead(String names) {
-            final Context app = getApplicationContext();
-            new Thread(() -> {
-                String json;
-                try { json = BookFolder.read(app, new JSONArray(names)); }
-                catch (Throwable e) { json = "{}"; }
-                deliver("window.tallyBookRead&&window.tallyBookRead(" + json + ")");
-            }).start();
-        }
+        public void lanReach(String host, int port) { lan().reach(host, port); }
+
+        /** {wifi, ip, port, on} */
+        @JavascriptInterface
+        public String lanStatus() { return lan().status(); }
 
         /** Opens Android's folder picker for the daily backup; the answer comes back through window.tallyFolder. */
         @JavascriptInterface

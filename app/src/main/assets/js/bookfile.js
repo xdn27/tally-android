@@ -1,20 +1,16 @@
 /*
- * bookfile.js — A shared notebook's folder (docs/specs/sync.md §6): this phone's state sealed with the notebook's key
- * (AES-256-GCM, Web Crypto) and written to its own file a moment after each save (bookWriteSoon), and the other
- * phones' files read when Tally starts, comes back to the front and every minute while it is open (bookPoll), opened
- * and merged (sync.js) once no sheet or dialog is open. The shell moves the bytes (BookFolder.java); nothing here runs
- * in a notebook that isn't shared, or without a folder.
+ * bookfile.js — A shared notebook over the home Wi-Fi (docs/specs/sync.md §6): this phone's state sealed with the
+ * notebook's key (AES-256-GCM, Web Crypto) and handed to the shell a moment after each save (bookWriteSoon); the shell
+ * (LanSync.java) swaps it with the notebook's other phones on the same network, and what they send comes back here
+ * (onLanGot), opened and merged (sync.js) once no sheet or dialog is open. Nothing here runs in a notebook that isn't
+ * shared.
  *
  * The key is in S.sync.key (base64url, 32 bytes): on this phone it sits with the notebook it opens, which the app's
- * storage already holds in the clear; it never goes in a backup (bookPlainJson) nor in a phone's file (bookOut).
+ * storage already holds in the clear; it never goes in a backup (bookPlainJson) nor in what a phone sends (bookOut).
  */
 "use strict";
 
-const BOOK_FILE = "tally-book.json";
-/* the text tally-book.json's check opens to: the key and the folder go together */
-const BOOK_CHECK = "tally shared notebook";
-const bookFileOf = dev => "tally-" + dev + ".json";
-const bookBridge = () => !!(window.Android && Android.bookWrite && Android.bookList && Android.bookRead);
+const bookBridge = () => !!(window.Android && Android.lanStart && Android.lanOffer && Android.lanSync);
 
 /* ---- bytes ---- */
 const b64 = bytes => {
@@ -66,20 +62,6 @@ async function bookUnseal(key, book, dev, o) {
     return null;
   }
 }
-/* tally-book.json: the notebook's id and name, and a check that its key opens */
-async function bookBookFile(y, name) {
-  const c = await bookSeal(y.key, y.book, "book", BOOK_CHECK);
-  return JSON.stringify({ tally: "book", format: 1, book: y.book, name, check: c });
-}
-/* whether tally-book.json's text is notebook book's, and key opens it */
-async function bookBookOk(text, book, key) {
-  let o = null;
-  try {
-    o = JSON.parse(text);
-  } catch (e) {}
-  if (!o || o.tally !== "book" || o.format !== 1 || o.book !== book || !o.check) return false;
-  return (await bookUnseal(key, book, "book", o.check)) === BOOK_CHECK;
-}
 /* another phone's file opened and checked (bookIn), or null */
 async function bookMemberRead(text, y) {
   let o = null;
@@ -97,30 +79,49 @@ async function bookMemberRead(text, y) {
   }
 }
 
-/* ---- writing this phone's file ---- */
-let bookWriteT = 0;
-/* how the folder last answered: "" fine, else a problem's code (Settings says it) */
-let BOOK_ERR = "";
-/* records the folder's problem, or none; Settings, if open, shows the change (Pick the folder again) */
-function bookErr(e) {
-  if (e === BOOK_ERR) return;
-  BOOK_ERR = e;
-  if (V.screen === "settings" && !$("#pop").innerHTML) render();
+/* §6.1's tag, from the key: the notebook's phones find each other by it, while anyone else on the network learns
+   neither the notebook nor whose it is */
+async function bookTag(key) {
+  return b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tally lan " + key))).slice(0, 12);
 }
-/* a shared notebook with its key and a folder: what the folder work needs */
+/* the shell's view of the network: {wifi, ip, port, on} */
+function bookNet() {
+  try {
+    return JSON.parse(Android.lanStatus() || "{}");
+  } catch (e) {
+    return {};
+  }
+}
+
+/* ---- this phone's state ---- */
+let bookWriteT = 0;
+/* a shared notebook with its key and a shell that swaps it */
 const bookOn = () => !!(S.sync && S.sync.key && bookBridge() && !unreadable);
-/* after a save: this phone's file is written 3 s after the last one (save() calls it) */
+/* Starts the swapping, or keeps it going: when Tally starts, comes back to the front, makes or joins a notebook */
+async function bookUp() {
+  if (!bookOn()) return;
+  const y = S.sync;
+  try {
+    Android.lanStart(await bookTag(y.key), y.dev, y.book);
+  } catch (e) {
+    return;
+  }
+  BOOK_LAST = ""; // handed again: the shell may have started afresh
+  await bookWriteNow();
+  Android.lanSync();
+}
+/* after a save: this phone's state goes 3 s after the last one (save() calls it) */
 function bookWriteSoon() {
   if (!bookOn()) return;
   clearTimeout(bookWriteT);
   bookWriteT = setTimeout(bookWriteNow, 3000);
 }
-/* going to the background (window.tallyPause): a write still waiting goes now */
+/* going to the background (window.tallyPause): a state still waiting goes now */
 function bookFlush() {
   if (bookWriteT) bookWriteNow();
 }
-/* what this phone's file last held, without its clock and who has seen what (bookSame): the same notebook isn't
-   written again, so phones that agree stop writing, and stop reading each other */
+/* what this phone last handed, without its clock and who has seen what (bookSame): the same notebook isn't sealed and
+   pushed again, so phones that agree stop sending each other news */
 let BOOK_LAST = "";
 const bookSame = o => bookText({ ...o, clock: "", members: {} }); // keys sorted: a merge rebuilds the maps in another order
 async function bookWriteNow() {
@@ -133,81 +134,34 @@ async function bookWriteNow() {
   BOOK_LAST = bookSame(out);
   try {
     const c = await bookSeal(S.sync.key, S.sync.book, S.sync.dev, plain);
-    Android.bookWrite(
-      bookFileOf(S.sync.dev),
-      JSON.stringify({ tally: "member", format: 1, book: S.sync.book, dev: S.sync.dev, ...c })
-    );
+    Android.lanOffer(JSON.stringify({ tally: "member", format: 1, book: S.sync.book, dev: S.sync.dev, ...c }));
+    Android.lanSync(); // the news goes to the phones around now
   } catch (e) {
     BOOK_LAST = "";
   }
 }
-/* window.tallyBookWrote(name, err): how a write went; a failed one is written again at the next save or poll */
-function onBookWrote(name, err) {
-  bookErr(err || "");
-  if (err && name === bookFileOf(((S && S.sync) || {}).dev)) BOOK_LAST = "";
-}
 
-/* ---- reading the others' files ---- */
-/* the files read so far, by name: their last-modified time, so one that hasn't changed isn't read again */
+/* ---- what the others send ---- */
+/* the last state taken from each phone, by its IV: the same one sent again (every swap sends) isn't opened again */
 const BOOK_SEEN = new Map();
-let BOOK_POLLING = false,
-  BOOK_LIST_AT = /** @type {any} */ (null),
-  /* states read and opened, waiting for the sheets and dialogs to close (spec §5.6) */
-  BOOK_WAIT = /** @type {any[]} */ ([]);
-/* looks for other phones' files that changed since last read */
-function bookPoll() {
-  if (!bookOn() || BOOK_POLLING) return;
-  BOOK_POLLING = true;
-  try {
-    Android.bookList();
-  } catch (e) {
-    BOOK_POLLING = false;
-  }
-}
-/* a one-off listing or reading in progress (joining: book.js), handed the shell's next answer instead of bookPoll */
+/* states opened, waiting for the sheets and dialogs to close (spec §5.6) */
+let BOOK_WAIT = /** @type {any[]} */ ([]);
+/* while joining (book.js): handed every state that comes, in place of the merge */
 let BOOK_CB = /** @type {any} */ (null);
-/* window.tallyBookList({files} or {error}): reads the other phones' files that changed */
-function onBookList(o) {
-  if (BOOK_CB && BOOK_CB.list) return BOOK_CB.list(o);
-  if (!bookOn() || !o || o.error || !Array.isArray(o.files)) {
-    BOOK_POLLING = false;
-    bookErr((o && o.error) || BOOK_ERR);
-    return;
-  }
-  bookErr("");
-  const own = bookFileOf(S.sync.dev),
-    changed = o.files.filter(
-      f => f && f.name !== own && f.name !== BOOK_FILE && (!f.modified || BOOK_SEEN.get(f.name) !== f.modified)
-    );
-  if (!changed.length) {
-    BOOK_POLLING = false;
-    return;
-  }
-  BOOK_LIST_AT = new Map(changed.map(f => [f.name, f.modified]));
+/* window.tallyLanGot(text): another phone's state, opened, then merged once nothing is open on screen */
+async function onLanGot(text) {
+  if (BOOK_CB) return BOOK_CB(text);
+  if (!bookOn()) return;
+  const y = S.sync;
+  let o = null;
   try {
-    Android.bookRead(JSON.stringify(changed.map(f => f.name)));
-  } catch (e) {
-    BOOK_POLLING = false;
-  }
-}
-/* window.tallyBookRead({name: {text} or {error}}): opens each, then merges them once nothing is open on screen */
-async function onBookRead(o) {
-  if (BOOK_CB && BOOK_CB.read) return BOOK_CB.read(o);
-  try {
-    if (!bookOn() || !o) return;
-    const y = S.sync,
-      at = BOOK_LIST_AT || new Map();
-    for (const name of Object.keys(o)) {
-      const r = o[name];
-      if (!r || typeof r.text !== "string") continue;
-      const st = await bookMemberRead(r.text, y);
-      if (!st || st.dev === y.dev) continue; // another notebook's, another key's (§7.4), or a copy of this phone's
-      BOOK_WAIT = BOOK_WAIT.filter(x => x.dev !== st.dev).concat(st);
-      BOOK_SEEN.set(name, at.get(name));
-    }
-  } finally {
-    BOOK_POLLING = false;
-  }
+    o = JSON.parse(text);
+  } catch (e) {}
+  if (!o || o.dev === y.dev || BOOK_SEEN.get(o.dev) === o.iv) return;
+  const st = await bookMemberRead(text, y);
+  if (!st || st.dev === y.dev || !S.sync) return; // another notebook's, another key's (§7.4), or this phone's own
+  BOOK_SEEN.set(o.dev, o.iv);
+  BOOK_WAIT = BOOK_WAIT.filter(x => x.dev !== st.dev).concat(st);
   bookMergeWaiting();
 }
 /* the states waiting merged, now if no sheet or dialog is open, else as soon as none is (spec §5.6) */
@@ -224,13 +178,13 @@ function bookMergeWaiting() {
   const r = bookMerge(S, ins);
   if (r.changed) bookApply(r);
   else {
-    /* nothing came, but who has seen what may have: kept, and written only then */
+    /* nothing came, but who has seen what may have: kept, and saved only then */
     const was = bookSame(bookOut(S));
     S.sync = r.s.sync;
     if (bookSame(bookOut(S)) !== was) save();
   }
 }
-/* every minute while Tally is on screen */
+/* every minute while Tally is on screen: news from phones that came onto the network */
 setInterval(() => {
-  if (document.visibilityState === "visible") bookPoll();
+  if (document.visibilityState === "visible" && bookOn()) Android.lanSync();
 }, 60000);

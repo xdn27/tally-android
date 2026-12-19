@@ -14,20 +14,24 @@ const ok = (c, m) => {
 };
 const stub = () => {
   const W = /** @type {any} */ (window);
-  W.PICKED = 0;
+  W.STARTS = [];
+  W.REACHED = [];
   W.Android = {
     getColors: () => null,
     setBars() {},
     setWidget() {},
     setReminders() {},
     getVersion: () => "1.5.8-dev",
-    bookStatus: () => '{"folder":true,"usable":true}',
-    bookWrite() {},
-    bookList() {},
-    bookRead() {},
-    pickBookFolder() {
-      W.PICKED++;
+    lanStart(tag, dev, book) {
+      W.STARTS.push({ tag, dev, book });
     },
+    lanStop() {},
+    lanOffer() {},
+    lanSync() {},
+    lanReach(host, port) {
+      W.REACHED.push(host + ":" + port);
+    },
+    lanStatus: () => '{"wifi":true,"ip":"192.168.1.7","port":53340,"on":true}',
   };
 };
 const settings = p =>
@@ -65,7 +69,7 @@ const settings = p =>
   ok(await page.isVisible("text=Add a phone"), "Add a phone opens the QR card");
   await page.waitForSelector("#book-qr svg");
   const code = (await page.textContent("#book-code-text")).trim();
-  ok(/^tally1:BOOK1:[A-Za-z0-9_-]{43}:Ayah$/.test(code), "Show code: the code is under the QR");
+  ok(/^tally1:BOOK1:[A-Za-z0-9_-]{43}:Ayah:192\.168\.1\.7:53340$/.test(code), "Show code: the code is under the QR");
   ok(await page.isVisible("text=Anyone who sees this code can open your notebook."), "…with the warning");
   const bg = await page.evaluate(() => getComputedStyle($("#book-qr svg")).backgroundColor);
   ok(bg === "rgb(255, 255, 255)", "the QR is on white, whatever the theme");
@@ -129,24 +133,29 @@ const settings = p =>
     await page.isVisible("text=Point the camera at the QR on the other phone."),
     "Join: the camera's picture, with what to point at"
   );
-  await page.waitForFunction(() => /** @type {any} */ (window).PICKED > 0, null, { timeout: 15000 }).catch(() => {});
+  await page
+    .waitForFunction(() => /** @type {any} */ (window).STARTS.length > 0, null, { timeout: 15000 })
+    .catch(() => {});
   const r = await page.evaluate(() => ({
-    picked: /** @type {any} */ (window).PICKED,
-    snack: $("#snack").textContent,
-    pop: $("#pop").innerHTML,
+    starts: /** @type {any} */ (window).STARTS,
+    reached: /** @type {any} */ (window).REACHED,
+    pop: $("#pop").textContent,
+    video: !!$("#book-video"),
     live: BOOK_STREAM,
-    join: BOOK_FOLDER_FOR && BOOK_FOLDER_FOR.join,
-    name: BOOK_FOLDER_FOR && BOOK_FOLDER_FOR.name,
+    join: BOOK_JOIN && BOOK_JOIN.code,
+    name: BOOK_JOIN && BOOK_JOIN.name,
   }));
   ok(
-    r.picked === 1 && r.snack.includes("Code read (Ayah)"),
-    "Scan: the QR is read, and the folder picker opens to join"
+    r.starts.length === 1 && r.starts[0].book === "BOOK1" && r.reached.join() === "192.168.1.7:53340",
+    "Scan: the QR is read, and Tally reaches Ayah's phone at the address in it"
   );
+  ok(r.pop.includes("Connecting to Ayah…"), "…saying it is connecting to Ayah");
   ok(
     r.join && r.join.book === "BOOK1" && r.join.key.length === 43 && r.name === "Ibu",
     "…with Ayah's notebook, its key and Ibu's name"
   );
-  ok(!r.pop && r.live === null, "the camera stops and the scan closes once the code is found");
+  ok(!r.video && r.live === null, "the camera stops once the code is found");
+  await page.click('[data-act="book-join-cancel"]');
 
   // ---- a camera that won't open
   await page.evaluate(() => {

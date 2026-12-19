@@ -10,11 +10,6 @@ interface TallyBridge {
   appLanguage(): boolean;
   backupNow(id: number): void;
   backupStatus(): string;
-  bookForget(): void;
-  bookList(): void;
-  bookRead(names: string): void;
-  bookStatus(): string;
-  bookWrite(name: string, text: string): void;
   fontScale(): number;
   getColors(): string | null;
   getLocale(): string;
@@ -30,8 +25,13 @@ interface TallyBridge {
   setLock(on: boolean): void;
   setLockAfter(sec: number): void;
   pickBackupFolder(): void;
+  lanOffer(text: string): void;
+  lanReach(host: string, port: number): void;
+  lanStart(tag: string, dev: string, book: string): void;
+  lanStatus(): string;
+  lanStop(forget: boolean): void;
+  lanSync(): void;
   phoneName?(): string;
-  pickBookFolder(): void;
   pickRestoreFile(): void;
   readAutoBackup(id: number): void;
   readBackupDay(id: number, day: string): void;

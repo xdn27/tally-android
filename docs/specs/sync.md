@@ -1,10 +1,9 @@
 # Shared notebook: one notebook on several phones
 
 Status: Draft (2026-12-19), for the maintainer's review. Built so far: the merge, the stamps and the fixes
-(`js/sync.js`, tests/e2e/68-sync.js); a test panel in Settings of test builds (`js/book.js`, 69); the folder in the shell
-(`BookFolder.java`, BookFolderTest), encryption and the folder's reading and writing (`js/bookfile.js`, 70); the QR, drawn
-and scanned in the page (`js/vendor/`, 71); Settings → Shared notebook in every language (§7, `book.*` keys). Still
-to come (§7.3, §7.4): "Written on" and the Written by filter in History, and removing a phone by changing the key. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
+(`js/sync.js`, tests/e2e/68-sync.js); a test panel in Settings of test builds (`js/book.js`, 69); encryption (`js/bookfile.js`);
+the QR, drawn and scanned in the page (`js/vendor/`, 71); Settings → Shared notebook in every language (§7, `book.*`
+keys). A shared folder was built too, then replaced by the home Wi-Fi (§6, 2026-12-19). Still to come (§7.3, §7.4): "Written on" and the Written by filter in History, and removing a phone by changing the key. Where the build changed the draft, a dated note says so. Not on the roadmap yet: the roadmap lists "Live
 sync between several phones" under *Not planned* because it would need an account, a server or internet access. This
 design needs none of them, so that line and the decision of 2026-12-12 (docs/decisions.md) need the maintainer's word
 before work starts.
@@ -15,20 +14,23 @@ phone's own notebook first and then takes the shared one; the QR is scanned with
 ## 1 · What it is
 
 1. Two to eight phones, say a family, keep **one notebook**. Anyone can write in it. Each phone sees what the others
-   wrote once the shared folder has carried it over, usually within seconds to minutes.
-2. **Tally still has no internet permission, no account and no server.** The phones exchange files through a folder
-   that another app keeps in step: Syncthing (the first one to support), or a cloud app once checked (§9).
-3. Everything in the folder is encrypted with the notebook's key, which only travels in the QR.
+   wrote as soon as both are on the same Wi-Fi with Tally open, within a second or two.
+2. **Setting it up is one QR scan.** No folder, no other app, no account and no server. (2026-12-19: the maintainer
+   found the shared folder of the first design too hard for a family, docs/decisions.md; it is replaced by §6.)
+3. **Tally never goes on the internet.** It asks for Android's Internet permission again, which any network use needs,
+   home Wi-Fi included, and only talks to the notebook's own phones on the local network. What they swap is encrypted
+   with the notebook's key, which only travels in the QR.
 4. A notebook that is not shared works exactly as today. Nothing in this spec changes what it saves or how it counts.
 
 Not in the first version: merging two notebooks that were kept apart, sharing only some accounts, "view only" members,
-and sync over Wi-Fi or Bluetooth.
+sync over Bluetooth, and sync between phones that are never on the same network.
 
 ## 2 · Words
 
 - **Shared notebook:** a notebook with sync turned on. It has an id and a 256-bit key.
 - **Member:** one phone in it, with a random device id and a name typed at join ("Ibu's phone").
-- **Member file:** the one file each member writes in the shared folder. A member never writes another's file.
+- **Member state:** what one phone sends the others (§6.2): its whole shared state, sealed. A phone only ever sends
+  its own.
 - **Version:** a hybrid logical clock (HLC) stamp, `"<ms>-<counter>-<device>"`, compared as a tuple. It is never lower
   than any version the phone has seen, so a phone whose clock is wrong still orders its changes after what it read.
 
@@ -75,9 +77,9 @@ S.sync = {
 - (2026-12-19, built) A tombstone keeps no value. When something still uses a deleted entity (§5.2), its newest live
   copy comes from the phone that still had it, which is always the phone that used it.
 - (2026-12-19, built) The key **is** in `S.sync.key` (base64url). The draft had the shell keep it wrapped by the
-  Android Keystore, but the key only guards the files in the shared folder: on the phone it sits beside the notebook it
+  Android Keystore, but the key only guards what the phones swap: on the phone it sits beside the notebook it
   opens, which the app's own storage already holds in the clear. It never goes in a backup (`bookPlainJson()`) nor in
-  a phone's file (`bookOut()` lists what it writes). For the security review.
+  what a phone sends (`bookOut()` lists what it sends). For the security review.
 
 ### 4.2 Balance fixes keep what they were set to, and what their phone knew
 
@@ -189,45 +191,58 @@ copies agree and the stamps stop.
   changed under it. Saving an edit to an entry another phone deleted brings it back (§5.1).
 - `applyNativeActions()` (+1 day from a notification) saves through `save()`, so it is stamped like any change.
 
-## 6 · The shared folder
+## 6 · Over the home Wi-Fi
 
-```
-Tally – Family/                    the folder each member picks (Android's folder picker, as auto backup)
-  tally-book.json                  plain: {"tally":"book","format":1,"book":"<id>","name":"Family","check":"<base64>"}
-  tally-<device id>.json           one per member, encrypted (§6.2)
-```
+(2026-12-19) In place of the shared folder of the first design. What a phone sends is what it would have written to
+its file there: its whole shared state, sealed (§6.2). Only the way it travels changed.
 
-### 6.1 Writing and reading
+### 6.1 Finding each other
 
-1. A member writes **its whole shared state** (the shared lists, `ver`, `gone`, `order`, `settings:shared`, its
-   members list) to its own file. This is state-based: no change log, no cursors and no compacting. Reading a file
-   twice changes nothing.
-2. A write starts 3 s after the last `save()`, and when Tally goes to the background. It goes through a temporary file
-   and is then renamed, as `BackupReceiver` already writes the backup (`TEMP`), so a reader never sees half a file.
-3. A read happens when Tally starts or comes back to the front, every 60 s while it is open, and from "Sync now" in
-   Settings. Only member files whose last-modified time changed are read and decrypted.
-4. There is no work in the background in the first version: no alarm, no WorkManager. Reminders and the widget use
-   this phone's copy as it last merged.
-5. Files the sync app makes when it sees a conflict (Syncthing's `*.sync-conflict-*`, a cloud app's "(1)") are left
-   alone, never read and never deleted. A member file is only ever written by its own phone, so such files should not
-   appear.
-6. The shell does the file work (SAF, `DocumentsContract`, as in `BackupReceiver`): `syncWrite(text)`,
-   `syncList() → [{dev, modified}]`, `syncRead(dev) → text`. The page encrypts, decrypts and merges.
+- While Tally is in front with a shared notebook, the shell listens on a TCP port (53340, else any free one) and
+  announces it with Android's own service discovery (`NsdManager`, mDNS on the local network; no Google service), type
+  `_tally._tcp`, named `tally-<tag>-<device id>`. The tag is the first 12 characters of
+  `base64url(SHA-256("tally lan " + key))`: phones of the same notebook recognise each other, while anyone else on the
+  network sees neither the notebook's id nor whose it is.
+- It also looks for that type, and talks to every phone with the same tag.
+- Many home routers let mDNS through badly. So each phone also remembers the address it last reached each other phone
+  at, and tries it first; and the QR carries the showing phone's address (§8), so joining works with no discovery.
+- When Tally goes to the background it stops listening and announcing. (Later, §6.4.)
 
-### 6.2 Encryption
+### 6.2 Swapping
 
-- AES-256-GCM through Web Crypto in the page (`crypto.subtle`, available because the page is served over https by
-  `WebViewAssetLoader`). The key is 32 random bytes made by `crypto.getRandomValues` when the notebook is created.
-- Each write uses a fresh random 12-byte IV. The additional data is `book + ":" + device`, so a file renamed to another
-  member's name, or copied from another notebook, fails to open.
-- File: `{"tally":"member","format":1,"book":"…","dev":"…","iv":"<b64>","data":"<b64>"}`. The data is gzip-free JSON
-  for now, to be measured.
-- `tally-book.json`'s `check` is the encryption of a fixed text, so a joining phone knows the key and the folder go
-  together before it reads any member file.
-- To be settled in the security review shared with #42 (docs/specs/42-protected-backups.md): whether to share one
-  routine with protected backups.
-- (2026-12-19, built) A phone writes its file only when its notebook changed: its clock and who has seen what are left
-  out of that comparison, so phones that agree stop writing, and so stop reading each other (tests/e2e/70).
+1. A swap is one TCP connection: the phone that connects sends its sealed state, the other answers with its own, and
+   the connection closes. Each is a 4-byte length and then the JSON envelope of §6.3; anything over 16 MB, or slower
+   than 10 s, ends it. The shell never reads inside an envelope beyond checking that it names the same notebook.
+2. A phone swaps with every phone it knows: when it finds one, when Tally comes to the front, 3 s after a `save()`,
+   every 60 s while open, and from "Sync now". Since each state carries the whole notebook, a third phone's entries
+   pass on through whichever phone met it last.
+3. The page opens and merges what came (§5), as for a file. A state from another notebook, or sealed with another key,
+   does not open and is dropped.
+4. A joining phone has no state yet: it sends `{"tally":"hello","book":…}` and only listens to the answer.
+
+### 6.3 Encryption
+
+- AES-256-GCM through Web Crypto in the page, the key 32 random bytes made when the notebook is created.
+- Each envelope uses a fresh random 12-byte IV. The additional data is `book + ":" + device`, so an envelope passed off
+  as another phone's, or from another notebook, fails to open.
+- Envelope: `{"tally":"member","format":1,"book":"…","dev":"…","iv":"<b64>","data":"<b64>"}`.
+- To be settled in the security review shared with #42 (docs/specs/42-protected-backups.md).
+- A phone swaps even when nothing changed (that is how it learns the other's news), but merges and saves only what
+  changed.
+
+### 6.5 Built (2026-12-19)
+
+`LanSync.java` (LanSyncTest: swaps over the loopback with real sockets, a hello, another notebook, frames too big or
+cut short), `js/bookfile.js` and `js/book.js` (tests/e2e/70: phones on a network kept in Node). On Android 17's emulator
+a stand-in phone on the host swapped with Tally through `adb forward`: a hello got Ayah's sealed state, another
+notebook's hello got nothing, and a sealed state from "Ibu (Wi-Fi)" was merged ("1 new entry from Ibu (Wi-Fi)"). Still
+to try: discovery between two real phones on a home router (two emulators can't see each other's mDNS).
+
+### 6.4 Later: meeting in the background
+
+Today both phones need Tally open. A next step: at each quarter hour (:00, :15, :30, :45), on Wi-Fi, each phone wakes
+for a minute through the exact alarms Tally already sets for reminders, and swaps with whoever is listening then. To be
+measured for battery on real phones first.
 
 ## 7 · Screens
 
@@ -235,10 +250,10 @@ Settings gets a section **Shared notebook**, after Your data.
 
 ### 7.1 Make a shared notebook
 
-1. "Share this notebook" first explains in two lines that the notebook will live in a folder that your sync app keeps
-   on every phone, and that everyone with the QR can read and write it.
-2. The person picks the folder and types this phone's name (suggested: the phone's model).
-3. Tally makes the id and key, writes `tally-book.json` and its member file, and shows **"Add a phone"**.
+1. "Share this notebook" explains in two lines that phones on the same Wi-Fi keep it in step by themselves, and that
+   everyone with the QR can read and write it.
+2. The person types this phone's name (suggested: the phone's own name) and taps Share.
+3. Tally makes the id and key, starts listening (§6.1) and shows **"Add a phone"** at once.
 4. **Add a phone** shows the QR behind a "Show QR" button, with the warning "Anyone who sees this code can open your
    notebook." Under it is "Copy code instead", which copies the same text for a phone that can't scan.
 
@@ -246,11 +261,12 @@ Settings gets a section **Shared notebook**, after Your data.
 
 1. "Join a shared notebook" opens the camera inside the page (§8) with a frame and "Point at the QR on the other
    phone", and "Type the code instead" below.
-2. When the code is read, the person picks the shared folder. Tally checks `tally-book.json` (same id, `check` opens).
-   If the folder holds another notebook or none, it says so and asks again.
-3. If this phone has data, Tally says "Your own notebook will be saved as a backup file, then replaced by Family", with
-   Join and Cancel. The backup is the usual backup file (`saveBackup`), written into the folder the person picks.
-4. Tally reads every member file, merges them, writes its own file and opens Home with "Joined Family".
+2. When the code is read, Tally says "Connecting to Ayah…" and reaches the showing phone at the address in the QR, else
+   through discovery (§6.1). If nothing answers within 20 s: "Can't reach Ayah. Keep Tally open on it, on the same
+   Wi-Fi", with Try again.
+3. Once the notebook arrived (and opened with the key), if this phone has data, Tally says "Your own notebook will be
+   saved as a backup file, then replaced", with Join and Cancel. The backup is the usual backup file (`saveBackup`).
+4. Tally merges what came, swaps back its own state and opens Home with "You joined the shared notebook".
 
 ### 7.3 Every day
 
@@ -258,16 +274,14 @@ Settings gets a section **Shared notebook**, after Your data.
   case, as docs/decisions.md 2026-11-07 asks). If §5.2 brought something back: "Kept Cash: Ibu's phone wrote in it".
 - History: an opened entry shows "Written on Ibu's phone" (from `ver[…][1]`). Filters get **Written by** while the
   notebook has two members or more. The row itself stays as it is (docs/design.md §12: short texts).
-- Settings → Shared notebook lists the members, each with the time of its last change, then "Sync now" and the
-  folder.
-- If the folder can't be reached (permission gone, folder deleted), Settings says so with "Pick the folder again".
-  The notebook keeps working on this phone in the meantime.
+- Settings → Shared notebook lists the members, each with the time of its last change, then "Sync now".
+- Off Wi-Fi, Settings says "Connect to Wi-Fi to sync". The notebook keeps working on this phone in the meantime, and
+  what was written meanwhile goes out at the next swap.
 
-(2026-12-19, built) The section shows only with a shell that keeps a shared folder (`canBook()`); passing files by
-hand stays a test-build panel. Share asks for this phone's name, suggesting the phone's own (Settings → About phone,
+(2026-12-19, built) The section shows only with a shell that can sync (`canBook()`); passing files by hand stays a
+test-build panel. Share asks for this phone's name, suggesting the phone's own (Settings → About phone,
 else its model, `Android.phoneName`). Join opens the camera at once; with no camera, or none allowed, it says so and
-asks for the code in the same dialog. The phones are listed this one first, each with the time of its last change; a
-folder that can't be reached shows its message and Pick the folder again in place of nothing.
+asks for the code in the same dialog. The phones are listed this one first, each with the time of its last change.
 
 ### 7.4 Leave, and remove a member
 
@@ -282,7 +296,8 @@ folder that can't be reached shows its message and Pick the folder again in plac
 - **Showing:** the QR is drawn in the page with `qrcode-generator` (MIT), added to `js/vendor/` and to
   THIRD_PARTY_NOTICES.md. (2026-12-19, built: both libraries are loaded only when a QR is drawn or scanned, not with
   the page; jsQR alone is 257 KB.) The text is `tally1:<book>:<key, base64url>:<name>`, about 80 characters, version 5 at
-  level M.
+  level M. (2026-12-19, Wi-Fi) Then `:<IPv4>:<port>` of the showing phone when it is on Wi-Fi, so the joining phone
+  reaches it without discovery; a code without them still joins, through discovery.
 - **Scanning:** `navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}})` into a `<video>`. Every
   few frames are drawn to a canvas and read with `jsQR` (Apache-2.0, added to `js/`, its license already in
   LICENSES/).
@@ -294,19 +309,14 @@ folder that can't be reached shows its message and Pick the folder again in plac
   (`default-src 'none'`) allows a `MediaStream` in `srcObject`. If not, add `media-src 'self' blob: mediastream:`.
   (2026-12-19: in Chromium the CSP as it stands lets it through: tests/e2e/71 scans a QR from a fake camera with no
   CSP report. Then on Android 17's emulator (API 37, its own WebView): Android's camera prompt came, and the page got
-the camera's 480×640 picture with the CSP as it stands. Picking the folder (Documents/TallyShared), writing both files
-sealed, and reading and merging another phone's file there worked too. Still to try: two real phones and a real scan.)
+  the camera's 480×640 picture with the CSP as it stands. Still to try: a real scan between two real phones.)
 - README's permission table gets a Camera row: "only to scan a shared notebook's QR, when you join one".
 
-## 9 · Which sync apps work
+## 9 · Which networks work
 
-To be checked on real phones before the version that ships it says so:
-
-- **Syncthing** (Syncthing-Fork on F-Droid): a normal folder, which the folder picker opens. This is expected to work
-  and is the one to support first.
-- **Google Drive, OneDrive, Dropbox:** their `DocumentsProvider` may not offer a folder to pick
-  (`ACTION_OPEN_DOCUMENT_TREE`), or may not show another phone's new file until opened. To be checked, together with
-  roadmap 1.9.0's "a daily copy in your own cloud", which needs the same answer.
+To be checked on real phones: a home router (mDNS through, then not), a phone's hotspot (the others join it), guest
+networks that keep phones apart (expected not to work: Settings says the phones can't see each other), and MIUI's
+battery saver.
 
 ## 10 · Tests
 
@@ -346,7 +356,8 @@ Shell (Robolectric): `syncWrite` goes through the temporary file. `syncList` ski
    build's does: Share this notebook, Save my file (Android's save dialog; send it on with any app), Merge a file and
    Join from a file (the restore picker), Leave. Its texts are English only and not in the catalogues, since the panel
    goes when step 4's screens come. Joining with data here saves a backup first and joins only once it is saved.)
-4. Folder, encryption, QR and camera, and the screens in §7. Security review together with #42.
+4. Encryption, QR and camera, and the screens in §7 (built, with the shared folder, 2026-12-19). Then the folder
+   replaced by the home Wi-Fi (§6). Security review together with #42.
 5. Released after 1.9.0 (protected backups), since it shares the key handling and the review.
 
 ## 12 · Open questions

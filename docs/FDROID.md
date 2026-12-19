@@ -7,7 +7,8 @@ page is <https://f-droid.org/packages/app.tally.expenses/>.
 
 Tally qualifies because it has:
 - an MIT licence;
-- no ads, no tracking, no network use (it doesn't even ask for the Internet permission);
+- no ads, no tracking, nothing on the internet (the Internet permission is there only for a shared notebook's phones
+  to swap it, encrypted, on the local network: docs/specs/sync.md §6);
 - one library, AndroidX WebKit, which is open source and comes from Google's Maven;
 - no signing key or other unknown binary in the source tree (only the standard Gradle wrapper).
 

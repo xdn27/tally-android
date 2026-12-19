@@ -14,8 +14,8 @@ function devBuild() {
     return false;
   }
 }
-/* the shell can keep a shared folder (an older shell, or a browser, cannot: the section isn't shown) */
-const canBook = () => !!(window.Android && Android.pickBookFolder && Android.bookWrite);
+/* the shell can swap a shared notebook over Wi-Fi (an older shell, or a browser, cannot: the section isn't shown) */
+const canBook = () => bookBridge();
 /* what the picked file is for: "join" or "merge" (onRestorePicked hands it to bookPicked), null for a restore */
 let BOOK_PICK = null;
 
@@ -67,11 +67,7 @@ function bookHtml() {
       btn("book-join-ask", TH("book.join"))
     );
   if (!y.key) return ""; // a notebook shared by hand: the test panel's
-  let st = null;
-  try {
-    st = JSON.parse(Android.bookStatus() || "null");
-  } catch (e) {}
-  const lost = (st && !st.usable) || !!BOOK_ERR,
+  const off = !bookNet().wifi,
     phones = Object.keys(y.members)
       .sort((p, q) => (p === y.dev ? -1 : q === y.dev ? 1 : bookWho(y, p).localeCompare(bookWho(y, q))))
       .map(
@@ -92,12 +88,7 @@ function bookHtml() {
     phones +
     "</div>" +
     '<div class="gap"></div>' +
-    (lost
-      ? '<p class="small" style="margin:0 4px 8px" id="book-lost">' +
-        TH("book.folderLost") +
-        "</p>" +
-        btn("book-again", TH("book.folderAgain"), "filled")
-      : "") +
+    (off ? '<p class="small" style="margin:0 4px 12px" id="book-off">' + TH("book.noWifi") + "</p>" : "") +
     (BOOK_SHOW
       ? '<div class="card" id="book-add"><h3>' +
         TH("book.add") +
@@ -105,7 +96,7 @@ function bookHtml() {
         TH("book.warn") +
         '</p><div class="gap"></div><div id="book-qr" style="max-width:280px;margin:0 auto"></div>' +
         '<p class="vh" id="book-code-text">' +
-        esc(bookCode(y, y.name)) +
+        esc(bookCodeNow()) +
         '</p><div class="gap"></div><button class="btn tonal" data-act="book-copy">' +
         TH("book.copy") +
         '</button><div class="gap"></div><button class="btn tonal" data-act="book-hide">' +
@@ -191,13 +182,7 @@ function bookJoinShow(typed, why) {
   if (typed) return;
   bookScan(
     /** @type {HTMLVideoElement} */ ($("#book-video")),
-    code => {
-      const who = bookTyped();
-      closePop();
-      snack(T("book.found", { name: code.name || T("book.phone") }));
-      BOOK_FOLDER_FOR = { join: code, name: who };
-      Android.pickBookFolder();
-    },
+    code => bookJoinWait(code, bookTyped()),
     () => $("#book-video") && bookJoinShow(true, T("book.noCamera"))
   );
 }
@@ -207,7 +192,7 @@ function bookAct(act) {
     bookDialog(
       T("book.shareT"),
       '<p class="dlg-x">' + TH("book.shareBody") + "</p>" + bookNameField(),
-      bookBtn("pd-close", T("common.cancel")) + bookBtn("book-make", T("book.pickFolder"))
+      bookBtn("pd-close", T("common.cancel")) + bookBtn("book-make", T("book.shareOk"))
     );
   else if (act === "book-join-ask") bookJoinShow(false);
   else if (act === "book-type") bookJoinShow(true);
@@ -216,20 +201,18 @@ function bookAct(act) {
     commit();
     snack("Shared. Save your file and send it to the other phone");
   } else if (act === "book-make") {
-    BOOK_FOLDER_FOR = { make: bookTyped() };
+    const name = bookTyped();
     closePop();
-    Android.pickBookFolder();
+    bookMakeIn(name);
   } else if (act === "book-join-code") {
     const el = /** @type {HTMLInputElement} */ ($("#book-code")),
       code = bookCodeRead(el && el.value);
     if (!code) return snack(T("book.badCode"));
-    BOOK_FOLDER_FOR = { join: code, name: bookTyped() };
-    closePop();
-    Android.pickBookFolder();
-  } else if (act === "book-again") {
-    BOOK_FOLDER_FOR = { again: true };
-    Android.pickBookFolder();
-  } else if (act === "book-show" || act === "book-hide") {
+    bookJoinWait(code, bookTyped());
+  } else if (act === "book-join-retry") {
+    if (BOOK_JOIN) bookJoinWait(BOOK_JOIN.code, BOOK_JOIN.name, BOOK_JOIN.dev);
+  } else if (act === "book-join-cancel") bookJoinEnd(true);
+  else if (act === "book-show" || act === "book-hide") {
     BOOK_SHOW = act === "book-show";
     render();
     bookQrRedraw();
@@ -238,13 +221,12 @@ function bookAct(act) {
     closePop();
   } else if (act === "book-copy") {
     try {
-      navigator.clipboard.writeText(bookCode(S.sync, S.sync.name));
+      navigator.clipboard.writeText(bookCodeNow());
       snack(T("book.copied"));
     } catch (e) {}
   } else if (act === "book-now") {
-    bookWriteNow();
-    bookPoll();
-    snack(T("book.syncing"));
+    bookUp();
+    snack(T(bookNet().wifi ? "book.syncing" : "book.noWifi"));
   } else if (act === "book-join" || act === "book-merge") {
     BOOK_PICK = act === "book-join" ? "join" : "merge";
     pickRestoreFile();
@@ -262,9 +244,8 @@ function bookAct(act) {
       delete S.sync;
       BOOK_SHOW = false;
       BOOK_LAST = "";
-      BOOK_ERR = "";
       BOOK_SEEN.clear();
-      if (keyed && window.Android && Android.bookForget) Android.bookForget();
+      if (keyed && bookBridge()) Android.lanStop(true);
       commit();
       snack(T("book.left"));
     });
@@ -297,88 +278,94 @@ function bookPicked(text) {
   );
 }
 
-/* ---- a shared notebook in a folder (spec §7: make, join with the code, leave) ---- */
+/* ---- making and joining over the Wi-Fi (spec §7.1, §7.2) ---- */
 /* a new id of letters and digits (a notebook's, a phone's) */
 const bookNewId = () => (newId() + newId()).replace(/[^A-Za-z0-9]/g, "").slice(0, 16);
-/* The code another phone joins with (the QR's text, §8): "tally1:<notebook>:<key>:<name>"; its parts, or null. */
+/* The code another phone joins with (the QR's text, §8): "tally1:<notebook>:<key>:<name>", then this phone's address
+   on the Wi-Fi when it has one (":<IPv4>:<port>"), so the joining phone reaches it without discovery */
 const bookCode = (y, name) => "tally1:" + y.book + ":" + y.key + ":" + encodeURIComponent(name || "");
+function bookCodeNow() {
+  const n = bookNet();
+  return bookCode(S.sync, S.sync.name) + (n.wifi && n.ip && n.port ? ":" + n.ip + ":" + n.port : "");
+}
+/* a code's parts, or null */
 function bookCodeRead(t) {
-  const m = /^tally1:([A-Za-z0-9]{1,32}):([A-Za-z0-9_-]{43}):(.*)$/.exec(String(t || "").trim());
+  const m = /^tally1:([A-Za-z0-9]{1,32}):([A-Za-z0-9_-]{43}):([^:]*)(?::(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5}))?$/.exec(
+    String(t || "").trim()
+  );
   if (!m) return null;
   let name = "";
   try {
     name = decodeURIComponent(m[3]).slice(0, 40);
   } catch (e) {}
-  return { book: m[1], key: m[2], name };
+  return { book: m[1], key: m[2], name, host: m[4] || "", port: m[5] ? +m[5] : 0 };
 }
-/* what the folder picker is for: {make: name} or {join: code parts, name}; answered in onBookFolder */
-let BOOK_FOLDER_FOR = /** @type {any} */ (null);
 /* this phone's name as typed */
 function bookTyped() {
   const el = /** @type {HTMLInputElement} */ ($("#pop #book-name") || $("#book-hand-name"));
   return ((el && el.value) || "").trim().slice(0, 40) || T("book.phone");
 }
-/* window.tallyBookFolder(err): the folder for making or joining was picked ("") or not (null, or a problem's code) */
-function onBookFolder(err) {
-  const what = BOOK_FOLDER_FOR;
-  BOOK_FOLDER_FOR = null;
-  if (err) return snack(nativeErr(err));
-  if (err !== "" || !what) return;
-  if (what.make != null) bookMakeIn(what.make);
-  else if (what.join) bookJoinIn(what.join, what.name);
-  else if (what.again) {
-    BOOK_ERR = "";
-    snack(T("book.folderOk"));
-    render();
-    bookWriteSoon();
-    bookPoll();
-  }
-}
-/* Make: this notebook becomes the shared one, in the folder just picked */
+/* Make: this notebook becomes the shared one; its QR shows at once, for the next phone (§7.1) */
 async function bookMakeIn(name) {
   if (S.sync) return;
   bookStart(S, { book: bookNewId(), dev: bookNewId(), name, key: bookNewKey() });
   commit();
-  try {
-    Android.bookWrite(BOOK_FILE, await bookBookFile(S.sync, name));
-  } catch (e) {}
-  bookWriteNow();
+  await bookUp();
+  BOOK_SHOW = true;
   render();
+  bookQrRedraw();
   snack(T("book.shared"));
 }
-/* Join: the folder must hold this code's notebook (tally-book.json opens with its key); then every phone's file there
-   is read and opened, and the phone joins, once a backup of its own notebook is saved when it has one (§7.2) */
-function bookJoinIn(code, name) {
-  const done = () => (BOOK_CB = null),
-    fail = msg => {
-      done();
-      snack(msg);
-    };
-  BOOK_CB = {
-    list(o) {
-      if (!o || o.error || !Array.isArray(o.files)) return fail(nativeErr((o && o.error) || "folder_gone"));
-      const names = o.files.map(f => f.name);
-      if (!names.includes(BOOK_FILE)) return fail(T("book.noBook"));
-      BOOK_CB.read = async r => {
-        const book = r[BOOK_FILE];
-        if (!book || !(await bookBookOk(book.text || "", code.book, code.key))) return fail(T("book.otherBook"));
-        const y = { book: code.book, key: code.key, dev: "" },
-          states = [];
-        for (const n of names)
-          if (n !== BOOK_FILE && r[n] && r[n].text) states.push(await bookMemberRead(r[n].text, y));
-        done();
-        bookJoinAsk(code, name, states.filter(Boolean));
-      };
-      BOOK_CB.list = null;
-      Android.bookRead(JSON.stringify(names));
-    },
+/* the join waiting for the showing phone: {code, name, dev}; how long before it says the phone can't be reached */
+let BOOK_JOIN = /** @type {any} */ (null),
+  BOOK_JOIN_T = 0,
+  BOOK_JOIN_MS = 20000;
+/* Join (§7.2): reaches the phone that showed the code (its address in the code, else discovery) and waits for its
+   notebook, which must open with the code's key; then asks, and saves a backup first when this phone has data */
+async function bookJoinWait(code, name, dev) {
+  bookScanStop();
+  dev = dev || bookNewId();
+  BOOK_JOIN = { code, name, dev };
+  const who = code.name || T("book.phone"),
+    y = { book: code.book, key: code.key, dev: "" };
+  bookDialog(
+    T("book.joinT"),
+    '<p class="dlg-x">' + esc(T("book.connecting", { name: who })) + "</p>",
+    bookBtn("book-join-cancel", T("common.cancel"))
+  );
+  BOOK_CB = async text => {
+    const st = await bookMemberRead(text, y);
+    if (!st || !BOOK_JOIN) return;
+    bookJoinEnd(false);
+    bookJoinAsk(code, name, dev, [st]);
   };
-  Android.bookList();
+  try {
+    Android.lanStart(await bookTag(code.key), dev, code.book);
+    if (code.host) Android.lanReach(code.host, code.port);
+    Android.lanSync();
+  } catch (e) {}
+  clearTimeout(BOOK_JOIN_T);
+  BOOK_JOIN_T = setTimeout(() => {
+    if (!BOOK_JOIN) return;
+    bookDialog(
+      T("book.joinT"),
+      '<p class="dlg-x" id="book-unreached">' + esc(T("book.cantReach", { name: who })) + "</p>",
+      bookBtn("book-join-cancel", T("common.cancel")) + bookBtn("book-join-retry", T("book.tryAgain"))
+    );
+  }, BOOK_JOIN_MS);
 }
-function bookJoinAsk(code, name, states) {
-  const join = () => {
-      bookApply(bookJoin(S, { book: code.book, dev: bookNewId(), name, key: code.key }, states));
-      bookWriteNow();
+/* the join's waiting over: arrived (stop false), or given up (stop true: the shell stops listening) */
+function bookJoinEnd(stop) {
+  BOOK_CB = null;
+  BOOK_JOIN = null;
+  clearTimeout(BOOK_JOIN_T);
+  closePop();
+  if (stop && !S.sync && bookBridge()) Android.lanStop(false);
+}
+function bookJoinAsk(code, name, dev, states) {
+  const join = async () => {
+      bookApply(bookJoin(S, { book: code.book, dev, name, key: code.key }, states));
+      await bookUp();
       V.screen = "home";
       render();
       snack(T("book.joined"));
@@ -389,7 +376,8 @@ function bookJoinAsk(code, name, states) {
     T("book.replaceQ"),
     T("book.replaceBody", { name: code.name || T("book.phone") }),
     T("book.replaceOk"),
-    () => saveBackup(join)
+    () => saveBackup(join),
+    { no: () => !S.sync && bookBridge() && Android.lanStop(false) }
   );
 }
 
@@ -397,7 +385,7 @@ function bookJoinAsk(code, name, states) {
 /* the code's QR, drawn again whenever Settings is drawn with it shown */
 function bookQrRedraw() {
   const el = $("#book-qr");
-  if (el && !el.innerHTML && S.sync && S.sync.key) bookQrDraw(el, bookCode(S.sync, S.sync.name)).catch(() => {});
+  if (el && !el.innerHTML && S.sync && S.sync.key) bookQrDraw(el, bookCodeNow()).catch(() => {});
 }
 /* a library's script, loaded once, and the global it defines */
 function bookLib(file, name) {
