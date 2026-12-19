@@ -183,6 +183,7 @@ content.
 | Run at startup | to re-arm reminders and the daily backup after the phone restarts |
 | Vibrate | short ticks as you tap, drag and save (Settings → Feel turns them off) |
 | Biometrics | Lock Tally, if you turn it on: Android's own fingerprint, face or screen-lock prompt (Tally never sees your fingerprint or face) |
+| Camera | only to scan a shared notebook's QR when you join one, asked then; the picture is read on the phone and never kept (the code can be typed instead) |
 
 ## Build from source
 
